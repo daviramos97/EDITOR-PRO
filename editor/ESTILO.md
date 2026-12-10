@@ -26,5 +26,5 @@ Identidade visual, sonora e de ritmo oficial para todos os Reels da **La vie en 
 ## 4. Ritmo, Velocidade, Legendas e Áudio
 - **Velocidade padrão (`1.3x`)**: acelera fala e vídeo mantendo o tom natural da voz (sem distorcer o timbre), sincronizando automaticamente legendas, animações e SFX.
 - **Cortes rápidos**: pausas maiores que `0.18s`, hesitações e tomadas com *"corta"* removidas automaticamente.
-- **Legendas sérias e sofisticadas**: fonte geométrica limpa (`Inter` SemiBold/Bold), sem pular/saltar — a palavra dita apenas acende suavemente com uma borda avermelhada bordô (`#C22937`) em volta dela.
+- **Legendas sérias e sofisticadas**: fonte `Inter` ExtraBold em **CAIXA ALTA**, sem caixa/retângulo e sem pular — letras brancas com contorno preto limpo nas palavras inativas, e **contorno + brilho bordô (`#870812` / `#C22937`) diretamente nas letras** da palavra falada no momento (blocos curtos de até 4 palavras em 1–2 linhas).
 - **Áudio masterizado `-14 LUFS`** + trilha ambiente sutil + efeitos sonoros (`typing_macbook`, `slash_myth`, `thud`, `whoosh`, `pop`, `click`, `ding`).

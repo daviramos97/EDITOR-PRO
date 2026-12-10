@@ -110,7 +110,7 @@ def main():
     parser.add_argument("video", nargs="?", default=None, help="Video especifico (opcional)")
     parser.add_argument("--force", action="store_true", help="Reprocessar videos ja prontos")
     parser.add_argument("--model", default="small", help="Modelo Whisper (tiny/base/small/medium)")
-    parser.add_argument("--workers", type=int, default=4, help="Workers paralelos Chrome")
+    parser.add_argument("--workers", type=int, default=6, help="Workers paralelos Chrome")
     args = parser.parse_args()
 
     raw_dir = find_folder(PROJECT_ROOT, ["Vídeo bruto", "Video bruto"])

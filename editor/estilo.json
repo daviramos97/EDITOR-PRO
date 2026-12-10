@@ -41,8 +41,8 @@
     "filler_words": ["é", "eh", "hã", "hm", "hum", "ah", "tipo assim"]
   },
   "captions": {
-    "max_words_per_chunk": 3,
-    "max_chars_per_chunk": 22,
+    "max_words_per_chunk": 4,
+    "max_chars_per_chunk": 26,
     "font_size_px": 56,
     "safe_bottom_full_px": 355,
     "safe_split_top_px": 698
