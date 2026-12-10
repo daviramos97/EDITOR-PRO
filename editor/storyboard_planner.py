@@ -178,7 +178,7 @@ def _call_gemini_json(prompt: str, api_key: str, models: list[str]) -> tuple[dic
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=28) as resp:
+            with urllib.request.urlopen(req, timeout=45) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             cands = data.get("candidates") or []
             parts = ((cands[0].get("content") or {}).get("parts") or []) if cands else []

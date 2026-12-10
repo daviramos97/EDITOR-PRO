@@ -212,6 +212,17 @@ def compute_smart_cuts(raw_data: dict, wav_path: Path, style: dict, manual_drops
     pad_before = float(cut_cfg.get("pad_before_sec", 0.05))
     pad_after = float(cut_cfg.get("pad_after_sec", 0.07))
 
+    # 0. Opening pre-roll auto-drop: if <= 20 warm-up words in the first 40s are followed
+    # by a >= 5.0s dead silence (e.g. off-camera chatter/mic check before starting the real take),
+    # drop the entire pre-roll automatically!
+    for i in range(min(n - 1, 20)):
+        if words[i]["end"] <= 40.0 and (words[i + 1]["start"] - words[i]["end"]) >= 5.0:
+            for k in range(0, i + 1):
+                keep_word[k] = False
+            drop_ranges.append((0.0, max(0.0, words[i + 1]["start"] - 0.12)))
+            print(f"[Corte] Pre-roll inicial removido (pausa de {words[i+1]['start']-words[i]['end']:.1f}s): 0.00s -> {words[i+1]['start']:.2f}s")
+            break
+
     # 1. Detect spoken cut commands ("corta", "cortam", "errei") -> drop abandoned take + cue
     for i, w in enumerate(words):
         if not keep_word[i]:
@@ -266,6 +277,38 @@ def compute_smart_cuts(raw_data: dict, wav_path: Path, style: dict, manual_drops
         wav_path, min_silence_sec=min_silence, pad_before=pad_before, pad_after=pad_after
     )
 
+    # 3B. Swallowed-retake guard: if Whisper stretched a single kept word >= 2.5s
+    # across a >= 1.2s RMS silence (classic sign of an undetected false start + "corta" swallowed
+    # inside one token!), drop all speech islands before the last >= 1.2s silence inside that window.
+    for idx_w in range(n):
+        if not keep_word[idx_w]:
+            continue
+        ws_w, we_w = words[idx_w]["start"], words[idx_w]["end"]
+        if (we_w - ws_w) >= 2.5:
+            # Include up to 2 short preceding words (start of the false-start sentence)
+            win_start = ws_w
+            back_k = idx_w - 1
+            while back_k >= max(0, idx_w - 3) and keep_word[back_k] and (ws_w - words[back_k]["start"]) <= 2.2:
+                if words[back_k]["word"].endswith((".", "?", "!")):
+                    break
+                win_start = words[back_k]["start"]
+                back_k -= 1
+            sub_ints = [iv for iv in speech_intervals if iv[1] > win_start - 0.1 and iv[0] < we_w]
+            # Find the last long silence (>= 1.2s) between consecutive speech islands in this window
+            split_at = None
+            for m in range(len(sub_ints) - 1):
+                if (sub_ints[m + 1][0] - sub_ints[m][1]) >= 1.2:
+                    split_at = sub_ints[m + 1][0]
+            if split_at is not None:
+                drop_ranges.append((max(0.0, win_start - 0.15), split_at - 0.04))
+                # Re-anchor the stretched word (and its sentence start) onto the clean retake island
+                words[idx_w]["start"] = round(split_at, 3)
+                for k_fix in range(back_k + 1, idx_w):
+                    if keep_word[k_fix] and words[k_fix]["start"] < split_at:
+                        words[k_fix]["start"] = round(split_at, 3)
+                        words[k_fix]["end"] = round(split_at + 0.15, 3)
+                print(f"[Corte] Regravacao engolida pelo Whisper ('{words[idx_w]['word']}'): removendo {win_start:.2f}s -> {split_at:.2f}s")
+
     # Also drop any speech intervals that fall entirely inside large silence-hesitation gaps
     # (e.g. a lone "é..." between two 1.5s pauses where Whisper produced no word at all)
     kept_words_list = [words[k] for k in range(n) if keep_word[k]]
@@ -295,6 +338,11 @@ def compute_smart_cuts(raw_data: dict, wav_path: Path, style: dict, manual_drops
             final_intervals.append((s0, s1))
         else:
             print(f"[Corte] Bloco isolado/hesitacao sem fala util removido: {s0:.2f}s -> {s1:.2f}s")
+
+    # Gentle extra breath at the very end so the final syllable & CTA buttons never clip
+    if final_intervals:
+        s0_last, s1_last = final_intervals[-1]
+        final_intervals[-1] = (s0_last, round(min(raw_duration, s1_last + 0.28), 3))
 
     # 4. Build keep_segments and remap EVERY kept word accurately onto the cut timeline (accounting for playback speed)
     speed = max(0.5, min(2.0, float(style.get("canvas", {}).get("speed", 1.0))))
