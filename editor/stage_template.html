@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920, initial-scale=1.0" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Serif:ital@0;1&family=Inter:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0B0A0B;
+    --surface: #161314;
+    --cream: #F4EDE5;
+    --bordeaux: #870812;
+    --bordeaux-lit: #C22937;
+    --slate: #647781;
+    --slate-light: #9AA8B0;
+    --white: #FFFFFF;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: transparent !important;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--cream);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #stage {
+    position: relative;
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: transparent;
+  }
+
+  /* Split-screen mask overlay: taller window (x=36..1044, y=740..1865, rx=36) = MIN ZOOM on speaker! */
+  #split-mask-svg {
+    position: absolute;
+    inset: 0;
+    width: 1080px;
+    height: 1920px;
+    display: none;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Subtle vignette for FULL mode text readability (keeps upper face bright!) */
+  #full-vignette {
+    position: absolute;
+    inset: 0;
+    display: none;
+    pointer-events: none;
+    z-index: 1;
+    background:
+      linear-gradient(180deg, rgba(11, 10, 11, 0.22) 0%, rgba(11, 10, 11, 0.0) 24%, rgba(11, 10, 11, 0.08) 54%, rgba(11, 10, 11, 0.34) 80%, rgba(11, 10, 11, 0.72) 100%);
+  }
+
+  /* Top Motion Area (for split scenes, y: 0..730) */
+  #top-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1080px;
+    height: 730px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 72px 48px 34px 48px;
+    pointer-events: none;
+  }
+
+  /* Full-screen Motion Area (for full & overlay scenes) */
+  #full-canvas {
+    position: absolute;
+    inset: 0;
+    width: 1080px;
+    height: 1920px;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  /* Word-by-word Captions Layer */
+  #captions-wrap {
+    position: absolute;
+    left: 56px;
+    right: 56px;
+    z-index: 30;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    pointer-events: none;
+  }
+  #captions-wrap.pos-full {
+    bottom: 350px;
+  }
+  #captions-wrap.pos-split {
+    top: 694px;
+  }
+  #captions-wrap.pos-overlay {
+    bottom: 310px;
+  }
+
+  .caption-line {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px 6px;
+    padding: 6px 18px;
+    border-radius: 16px;
+  }
+  .caption-word {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-weight: 600;
+    font-size: 53px;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    padding: 3px 13px;
+    border-radius: 13px;
+    border: 2.5px solid transparent;
+    color: rgba(255, 255, 255, 0.90);
+    text-shadow:
+      0 3px 16px rgba(0, 0, 0, 0.94),
+      0 1px 4px rgba(0, 0, 0, 0.98);
+    display: inline-block;
+  }
+  .caption-word.active {
+    color: #FFFFFF;
+    font-weight: 700;
+    border-color: #C22937;
+    background: rgba(135, 8, 18, 0.28);
+    box-shadow:
+      0 0 20px rgba(194, 41, 55, 0.45),
+      inset 0 0 10px rgba(194, 41, 55, 0.18);
+  }
+  .caption-word.active.emphasis {
+    color: #FFFFFF;
+    border-color: #D93B49;
+    background: rgba(135, 8, 18, 0.40);
+    box-shadow:
+      0 0 24px rgba(217, 59, 73, 0.58),
+      inset 0 0 12px rgba(217, 59, 73, 0.22);
+  }
+  .caption-word.past {
+    color: rgba(244, 237, 229, 0.92);
+  }
+
+  /* Reusable editorial components — La vie en Parfum balanced palette */
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 20px;
+    border-radius: 999px;
+    background: rgba(244, 237, 229, 0.07);
+    border: 1px solid rgba(244, 237, 229, 0.16);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: #F4EDE5;
+  }
+  .eyebrow-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #C22937;
+    box-shadow: 0 0 12px rgba(194, 41, 55, 0.9);
+  }
+  .eyebrow-dot.slate {
+    background: #647781;
+    box-shadow: 0 0 10px rgba(100, 119, 129, 0.75);
+  }
+  .eyebrow-dot.cream {
+    background: #F4EDE5;
+    box-shadow: 0 0 10px rgba(244, 237, 229, 0.7);
+  }
+
+  .serif-italic {
+    font-family: 'Instrument Serif', Georgia, serif;
+    font-style: italic;
+    font-weight: 400;
+  }
+  .impact-font {
+    font-family: 'Anton', 'Plus Jakarta Sans', sans-serif;
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
+  }
+
+  .glass-card {
+    background: linear-gradient(180deg, rgba(24, 20, 21, 0.92) 0%, rgba(14, 12, 13, 0.94) 100%);
+    border: 1px solid rgba(244, 237, 229, 0.13);
+    border-radius: 28px;
+    box-shadow:
+      0 22px 54px rgba(0, 0, 0, 0.58),
+      inset 0 1px 0 rgba(244, 237, 229, 0.09);
+  }
+
+  .glass-float {
+    background: linear-gradient(180deg, rgba(22, 18, 19, 0.84) 0%, rgba(13, 11, 12, 0.88) 100%);
+    border: 1px solid rgba(244, 237, 229, 0.16);
+    border-radius: 26px;
+    box-shadow:
+      0 18px 46px rgba(0, 0, 0, 0.62),
+      inset 0 1px 0 rgba(244, 237, 229, 0.10);
+  }
+
+  .split-grid-bg {
+    position: absolute;
+    inset: 0;
+    background-image:
+      radial-gradient(ellipse 70% 50% at 50% 0%, rgba(135, 8, 18, 0.24), transparent 72%),
+      linear-gradient(rgba(244, 237, 229, 0.024) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(244, 237, 229, 0.024) 1px, transparent 1px);
+    background-size: 100% 100%, 54px 54px, 54px 54px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- Split-screen mask: taller speaker window (x=36..1044, y=740..1865, rx=36) = MIN ZOOM -->
+  <svg id="split-mask-svg" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <mask id="speaker-cutout">
+        <rect x="0" y="0" width="1080" height="1920" fill="white" />
+        <rect x="36" y="740" width="1008" height="1125" rx="36" ry="36" fill="black" />
+      </mask>
+      <radialGradient id="topGlow" cx="50%" cy="4%" r="55%">
+        <stop offset="0%" stop-color="#870812" stop-opacity="0.28" />
+        <stop offset="100%" stop-color="#0B0A0B" stop-opacity="0" />
+      </radialGradient>
+    </defs>
+    <rect x="0" y="0" width="1080" height="1920" fill="#0B0A0B" mask="url(#speaker-cutout)" />
+    <rect x="0" y="0" width="1080" height="750" fill="url(#topGlow)" mask="url(#speaker-cutout)" />
+    <rect x="36" y="740" width="1008" height="1125" rx="36" ry="36"
+          fill="none" stroke="rgba(244, 237, 229, 0.16)" stroke-width="2" />
+  </svg>
+
+  <div id="full-vignette"></div>
+  <div id="top-canvas"></div>
+  <div id="full-canvas"></div>
+  <div id="callout-layer" style="position:absolute;inset:0;z-index:25;pointer-events:none;"></div>
+  <div id="captions-wrap" class="pos-full"></div>
+</div>
+
+<script>
+window.__DATA__ = null;
+window.__BRAND__ = { name: 'La vie en Parfum', torre_url: '', logo_url: '' };
+
+function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+function easeOutExpo(x) { const t = clamp01(x); return t === 1 ? 1 : 1 - Math.pow(2, -10 * t); }
+function easeOutBack(x) {
+  const t = clamp01(x);
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+}
+function escHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function getCaptionKeyAndRender(t, mode) {
+  const wrap = document.getElementById('captions-wrap');
+  wrap.className = mode === 'split' ? 'pos-split' : (mode === 'overlay' ? 'pos-overlay' : 'pos-full');
+
+  const chunks = window.__DATA__.caption_chunks || [];
+  let activeChunk = null;
+  let chunkIdx = -1;
+  for (let i = 0; i < chunks.length; i++) {
+    const c = chunks[i];
+    if (t >= c.start && t <= c.end + 0.04) {
+      activeChunk = c;
+      chunkIdx = i;
+      break;
+    }
+  }
+  if (!activeChunk) {
+    wrap.innerHTML = '';
+    return 'cap:none';
+  }
+
+  const chunkAge = t - activeChunk.start;
+  const inAnim = chunkAge < 0.09;
+  const opacityWrap = easeOutCubic(chunkAge / 0.08);
+
+  let capState = `c${chunkIdx}:${inAnim ? Math.round(chunkAge * 60) : 'S'}`;
+  let html = `<div class="caption-line" style="opacity:${opacityWrap.toFixed(3)};">`;
+  activeChunk.words.forEach((w, wi) => {
+    const isCurrent = t >= w.start - 0.02 && t <= w.end + 0.04;
+    const isPast = t > w.end + 0.04;
+    let cls = 'caption-word';
+    if (isCurrent) {
+      cls += ' active';
+      if (w.emphasis) cls += ' emphasis';
+      capState += `|w${wi}:A`;
+    } else if (isPast) {
+      cls += ' past';
+      capState += `|p${wi}`;
+    }
+    html += `<span class="${cls}">${escHtml(w.word)}</span>`;
+  });
+  html += '</div>';
+  wrap.innerHTML = html;
+  return capState;
+}
+
+// ---------- SCENE TEMPLATE RENDERERS (La vie en Parfum Palette) ----------
+
+function renderHookImpact(sc, localT, fullEl) {
+  const animDone = localT > 0.72;
+  const p1 = easeOutCubic(localT / 0.30);
+  const p2 = easeOutCubic((localT - 0.12) / 0.34);
+  const p3 = easeOutExpo((localT - 0.24) / 0.44);
+  const eyebrow = sc.eyebrow !== undefined ? sc.eyebrow : window.__BRAND__.name;
+  const headline = sc.headline || '';
+  const sub = sc.subheadline || '';
+  const torre = window.__BRAND__.torre_url;
+
+  fullEl.innerHTML = `
+    <div style="position:absolute; top:53%; transform:translateY(-50%); left:54px; right:54px; display:flex; flex-direction:column; align-items:center; text-align:center;">
+      ${eyebrow ? `
+        <div class="eyebrow" style="margin-bottom:20px; background:rgba(14,12,13,0.72); border-color:rgba(244,237,229,0.22); opacity:${easeOutCubic(localT/0.24).toFixed(3)}; transform:translateY(${((1-easeOutCubic(localT/0.24))*-14).toFixed(1)}px);">
+          ${torre ? `<span style="width:26px;height:26px;border-radius:50%;background:#F4EDE5;display:inline-flex;align-items:center;justify-content:center;"><img src="${torre}" style="width:18px;height:18px;object-fit:contain;"/></span>` : `<span class="eyebrow-dot"></span>`}
+          <span>${escHtml(eyebrow)}</span>
+        </div>` : ''}
+      <div class="impact-font" style="
+        font-size:${sc.headline_size || 136}px;
+        line-height:0.95;
+        color:#FFFFFF;
+        text-shadow: 0 12px 44px rgba(0,0,0,0.92), 0 0 34px rgba(135,8,18,0.45);
+        transform: scale(${(0.88 + 0.12 * p1).toFixed(4)}) translateY(${((1 - p1) * 18).toFixed(1)}px);
+        opacity:${clamp01(localT / 0.14).toFixed(3)};
+      ">${escHtml(headline)}</div>
+      ${sub ? `
+        <div class="serif-italic" style="
+          margin-top:10px;
+          font-size:74px;
+          line-height:1.05;
+          color:#F4EDE5;
+          text-shadow: 0 6px 28px rgba(0,0,0,0.96);
+          opacity:${p2.toFixed(3)};
+          transform:translateY(${((1 - p2) * 16).toFixed(1)}px);
+        ">${escHtml(sub)}</div>` : ''}
+      <div style="
+        margin-top:18px;
+        height:4px;
+        width:${(240 * p3).toFixed(1)}px;
+        border-radius:4px;
+        background:linear-gradient(90deg, transparent, #C22937, #F4EDE5, #C22937, transparent);
+        opacity:${p3.toFixed(3)};
+      "></div>
+    </div>
+  `;
+  return animDone ? 'hook:S' : `hook:${Math.round(localT * 30)}`;
+}
+
+function renderBrandBadge(sc, localT, fullEl) {
+  const animDone = localT > 0.48;
+  const p = easeOutCubic(localT / 0.34);
+  const title = sc.title || window.__BRAND__.name;
+  const subtitle = sc.subtitle !== undefined ? sc.subtitle : 'Davi';
+  const torre = window.__BRAND__.torre_url;
+
+  fullEl.innerHTML = `
+    <div style="position:absolute; top:55%; transform:translateY(-50%); left:0; right:0; display:flex; justify-content:center;">
+      <div class="glass-float" style="
+        display:flex; align-items:center; gap:22px;
+        padding:18px 38px 18px 20px;
+        border-radius:999px;
+        border:1.5px solid rgba(244,237,229,0.22);
+        transform: scale(${(0.92 + 0.08 * p).toFixed(4)}) translateY(${((1 - p) * 18).toFixed(1)}px);
+        opacity:${easeOutCubic(localT / 0.20).toFixed(3)};
+      ">
+        <div style="
+          width:76px; height:76px; border-radius:50%;
+          background:#F4EDE5;
+          display:flex; align-items:center; justify-content:center;
+          box-shadow:0 0 22px rgba(135,8,18,0.42), inset 0 0 0 2px rgba(135,8,18,0.22);
+          overflow:hidden;
+        ">
+          ${torre ? `<img src="${torre}" style="width:56px;height:56px;object-fit:contain;" />` : `<span style="font-family:'Instrument Serif',serif;font-size:32px;color:#870812;">LV</span>`}
+        </div>
+        <div style="text-align:left;">
+          <div style="font-family:'Inter',sans-serif; font-size:34px; font-weight:700; letter-spacing:-0.02em; color:#F4EDE5;">${escHtml(title)}</div>
+          ${subtitle ? `<div style="font-family:'Inter',sans-serif; font-size:21px; font-weight:500; color:#9AA8B0; margin-top:2px;">${escHtml(subtitle)}</div>` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+  return animDone ? 'badge:S' : `badge:${Math.round(localT * 30)}`;
+}
+
+function renderMythBust(sc, localT, topEl, fullEl, mode) {
+  const stampAt = sc.stamp_at ?? 0.55;
+  const hasStamp = stampAt >= 0;
+  const showStamp = hasStamp && localT >= stampAt;
+  const preStamped = Boolean(sc.stamped_immediately);
+  const effectiveShow = preStamped || showStamp;
+
+  const pCard = preStamped ? 1.0 : easeOutCubic(localT / 0.28);
+  const pStrike = preStamped
+    ? easeOutExpo(localT / 0.22)
+    : (hasStamp ? easeOutExpo((localT - (stampAt - 0.08)) / 0.24) : 0);
+  const pStamp = preStamped
+    ? easeOutBack(localT / 0.24)
+    : (hasStamp ? easeOutBack((localT - stampAt) / 0.24) : 0);
+
+  const eyebrow = sc.eyebrow !== undefined ? sc.eyebrow : '';
+  const fullHeadline = sc.headline || 'Líquido Mágico';
+  const sub = sc.subheadline !== undefined ? sc.subheadline : '';
+  const stampText = sc.stamp_text || 'MITO';
+
+  // Typing unroll effect (standard minimalist reveal!)
+  const useTyping = Boolean(sc.typing) && !preStamped;
+  const typeStart = sc.typing_start ?? 0.10;
+  const typeDur = sc.typing_duration ?? 1.08;
+  let visibleHeadline = fullHeadline;
+  let showCaret = false;
+  let isTypingAnim = false;
+  if (useTyping) {
+    const tp = clamp01((localT - typeStart) / typeDur);
+    const chars = Math.max(0, Math.round(fullHeadline.length * tp));
+    visibleHeadline = fullHeadline.slice(0, chars);
+    const caretBlink = Math.floor(localT * 3.5) % 2 === 0;
+    showCaret = !effectiveShow && (tp < 1.0 || caretBlink);
+    if (localT <= typeStart + typeDur + 0.25) isTypingAnim = true;
+  }
+
+  const compact = mode === 'full';
+  const isMinimal = !eyebrow && !sub;
+  const cardCls = compact ? 'glass-float' : 'glass-card';
+  const headSize = sc.headline_size || (isMinimal ? 76 : (compact ? 60 : 64));
+
+  const cardHtml = `
+    <div class="${cardCls}" style="
+      ${isMinimal ? 'display:inline-flex; flex-direction:column; align-items:center; min-width:620px; max-width:920px; padding:34px 56px;' : `width:100%; max-width:${compact ? '880px' : '940px'}; padding:${compact ? '32px 42px' : '38px 46px'};`}
+      text-align:center; position:relative;
+      border-color:${effectiveShow ? 'rgba(194,41,55,0.65)' : 'rgba(244,237,229,0.18)'};
+      transform:translateY(${((1 - pCard) * 20).toFixed(1)}px) scale(${(0.96 + 0.04 * pCard).toFixed(4)});
+      opacity:${pCard.toFixed(3)};
+    ">
+      ${eyebrow ? `
+        <div style="margin-bottom:16px;">
+          <div class="eyebrow">
+            <span class="eyebrow-dot ${effectiveShow ? '' : 'slate'}"></span>
+            <span>${escHtml(eyebrow)}</span>
+          </div>
+        </div>` : ''}
+
+      <div style="position:relative; display:inline-flex; align-items:center; justify-content:center; min-height:${Math.round(headSize * 1.18)}px;">
+        <div style="font-family:'Inter',sans-serif; font-size:${headSize}px; font-weight:700; letter-spacing:-0.03em; line-height:1.1; color:${effectiveShow ? 'rgba(244,237,229,0.40)' : '#FFFFFF'}; white-space:nowrap;">
+          ${escHtml(visibleHeadline)}${showCaret ? `<span style="display:inline-block;width:5px;height:${Math.round(headSize * 0.84)}px;background:#C22937;margin-left:8px;vertical-align:-8px;border-radius:3px;box-shadow:0 0 12px rgba(194,41,55,0.8);"></span>` : ''}
+        </div>
+        ${pStrike > 0 ? `
+          <div style="
+            position:absolute; left:-18px; top:52%; height:8px; border-radius:4px;
+            width:${(pStrike * 106).toFixed(1)}%;
+            background:linear-gradient(90deg, #870812, #E11D48);
+            box-shadow:0 0 22px rgba(225,29,72,0.9);
+            transform:rotate(-2.2deg);
+          "></div>` : ''}
+      </div>
+
+      ${sub ? `
+        <div class="serif-italic" style="margin-top:12px; font-size:${compact ? '36px' : '38px'}; color:#9AA8B0; line-height:1.22;">
+          ${escHtml(sub)}
+        </div>` : ''}
+
+      ${effectiveShow ? `
+        <div style="
+          margin-top:${isMinimal ? '24px' : '22px'}; display:inline-flex; align-items:center; gap:14px;
+          padding:13px 38px; border-radius:999px;
+          background:rgba(135,8,18,0.58);
+          border:2px solid #D93B49;
+          box-shadow:0 0 36px rgba(194,41,55,0.72);
+          transform:scale(${(1.26 - 0.26 * pStamp).toFixed(4)}) rotate(${(-2.5 * pStamp).toFixed(2)}deg);
+          opacity:${clamp01(preStamped ? localT / 0.08 : (localT - stampAt) / 0.08).toFixed(3)};
+        ">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <span style="font-family:'Inter',sans-serif; font-size:32px; font-weight:800; letter-spacing:0.16em; color:#FFFFFF;">${escHtml(stampText)}</span>
+        </div>` : ''}
+    </div>
+  `;
+
+  if (mode === 'split') {
+    topEl.innerHTML = `<div class="split-grid-bg"></div>${cardHtml}`;
+  } else {
+    fullEl.innerHTML = `<div style="position:absolute; top:54%; transform:translateY(-50%); left:60px; right:60px; display:flex; justify-content:center;">${cardHtml}</div>`;
+  }
+
+  const inCardAnim = !preStamped && localT < 0.36;
+  const inStampAnim = preStamped ? (localT < 0.34) : (hasStamp && localT >= stampAt - 0.14 && localT <= stampAt + 0.34);
+  if (inCardAnim || inStampAnim || isTypingAnim) return `myth:${Math.round(localT * 24)}`;
+  return `myth:S:${effectiveShow ? 1 : 0}:${showCaret ? 1 : 0}`;
+}
+
+function renderScienceVapor(sc, localT, topEl) {
+  const p = easeOutCubic(localT / 0.34);
+  const pBar = easeOutExpo((localT - 0.28) / 0.80);
+  const eyebrow = sc.eyebrow !== undefined ? sc.eyebrow : '';
+  const titlePrefix = sc.title_prefix || 'Baixa ';
+  const titleItalic = sc.title_italic || 'pressão de vapor';
+  const desc = sc.description !== undefined ? sc.description : 'Evaporam devagar e permanecem por horas na pele.';
+
+  const qT = Math.floor(localT * 8) / 8;
+
+  let heavyDots = '';
+  const heavyPositions = [110, 215, 325, 450, 575, 685, 790];
+  heavyPositions.forEach((x, idx) => {
+    const dy = Math.sin(qT * 2.2 + idx * 1.1) * 5.5;
+    const op = easeOutCubic((localT - 0.12 - idx * 0.04) / 0.24);
+    heavyDots += `<circle cx="${x}" cy="${(100 + dy).toFixed(1)}" r="${12 + (idx % 3) * 3}" fill="#C22937" opacity="${(op * 0.94).toFixed(3)}" />`;
+    heavyDots += `<circle cx="${x}" cy="${(100 + dy).toFixed(1)}" r="${22 + (idx % 3) * 3}" fill="#870812" opacity="${(op * 0.32).toFixed(3)}" />`;
+  });
+
+  let lightDots = '';
+  const lightPositions = [165, 295, 480, 625, 745];
+  lightPositions.forEach((x, idx) => {
+    const cycle = ((qT * 0.50 + idx * 0.23) % 1.0);
+    const y = 96 - cycle * 80;
+    const op = Math.sin(cycle * Math.PI) * 0.65;
+    lightDots += `<circle cx="${(x + Math.sin(cycle * 6) * 7).toFixed(1)}" cy="${y.toFixed(1)}" r="5.5" fill="#647781" opacity="${op.toFixed(3)}" />`;
+  });
+
+  topEl.innerHTML = `
+    <div class="split-grid-bg"></div>
+    <div class="glass-card" style="
+      width:100%; max-width:960px; padding:38px 46px;
+      transform:translateY(${((1 - p) * 20).toFixed(1)}px); opacity:${p.toFixed(3)};
+    ">
+      ${eyebrow ? `<div style="margin-bottom:14px;"><div class="eyebrow"><span class="eyebrow-dot"></span><span>${escHtml(eyebrow)}</span></div></div>` : ''}
+
+      <div style="font-family:'Inter',sans-serif; font-size:58px; font-weight:700; letter-spacing:-0.03em; line-height:1.06; margin-bottom:10px; color:#FFFFFF;">
+        ${escHtml(titlePrefix)}<span class="serif-italic" style="font-size:74px; font-weight:400; color:#F4EDE5; text-shadow:0 0 24px rgba(194,41,55,0.45);">${escHtml(titleItalic)}</span>
+      </div>
+      ${desc ? `<div style="font-family:'Inter',sans-serif; font-size:27px; font-weight:500; color:#9AA8B0; line-height:1.30; margin-bottom:22px;">${escHtml(desc)}</div>` : ''}
+
+      <div style="background:rgba(11,10,11,0.70); border:1px solid rgba(244,237,229,0.09); border-radius:20px; padding:14px 20px;">
+        <svg viewBox="0 0 900 144" width="100%" height="140">
+          ${lightDots}
+          ${heavyDots}
+          <line x1="40" y1="126" x2="860" y2="126" stroke="rgba(244,237,229,0.40)" stroke-width="2.5" stroke-dasharray="8 8" />
+        </svg>
+      </div>
+
+      <div style="margin-top:20px; display:flex; align-items:center; gap:18px;">
+        <span style="font-family:'Inter',sans-serif; font-size:21px; font-weight:600; color:#9AA8B0; letter-spacing:0.04em;">Evaporação lenta</span>
+        <div style="flex:1; height:10px; border-radius:99px; background:rgba(244,237,229,0.09); overflow:hidden;">
+          <div style="height:100%; width:${(pBar * 86).toFixed(1)}%; border-radius:99px; background:linear-gradient(90deg, #870812, #C22937, #F4EDE5);"></div>
+        </div>
+        <span style="font-family:'Inter',sans-serif; font-size:25px; font-weight:700; color:#F4EDE5;">${Math.round(pBar * 86)}%</span>
+      </div>
+    </div>
+  `;
+  return localT < 1.25 ? `sci:${Math.round(localT * 24)}` : `sci:Q:${Math.round(qT * 8)}`;
+}
+
+function renderComparisonBars(sc, localT, topEl) {
+  const p = easeOutCubic(localT / 0.34);
+  const eyebrow = sc.eyebrow !== undefined ? sc.eyebrow : '';
+  const left = sc.left || { label: 'Notas Densas', sub: '', pct: 92, badge: '~400h', reveal_at: 0.2 };
+  const right = sc.right || { label: 'Notas Leves', sub: '', pct: 28, badge: '4h a 8h', reveal_at: 1.4 };
+
+  const revL = left.reveal_at ?? 0.2;
+  const revR = right.reveal_at ?? 1.2;
+  const pL = easeOutExpo((localT - revL) / 0.72);
+  const pR = easeOutExpo((localT - revR) / 0.72);
+  const showR = localT >= revR - 0.12;
+
+  topEl.innerHTML = `
+    <div class="split-grid-bg"></div>
+    <div class="glass-card" style="
+      width:100%; max-width:960px; padding:38px 42px;
+      transform:translateY(${((1 - p) * 20).toFixed(1)}px); opacity:${p.toFixed(3)};
+    ">
+      ${eyebrow ? `<div style="margin-bottom:22px;"><div class="eyebrow"><span class="eyebrow-dot"></span><span>${escHtml(eyebrow)}</span></div></div>` : ''}
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:26px;">
+        <div style="
+          background:linear-gradient(180deg, rgba(135,8,18,0.22) 0%, rgba(135,8,18,0.08) 100%);
+          border:1.5px solid rgba(194,41,55,0.52);
+          border-radius:24px; padding:30px 28px;
+        ">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:${left.sub ? '10px' : '26px'};">
+            <span style="font-family:'Inter',sans-serif; font-size:38px; font-weight:700; letter-spacing:-0.02em; color:#FFFFFF;">${escHtml(left.label)}</span>
+            <span style="padding:7px 16px; border-radius:999px; background:#870812; color:#F4EDE5; font-family:'Inter',sans-serif; font-size:21px; font-weight:700; white-space:nowrap;">${escHtml(left.badge)}</span>
+          </div>
+          ${left.sub ? `<div style="font-family:'Inter',sans-serif; font-size:22px; color:#C4BDC0; margin-bottom:24px;">${escHtml(left.sub)}</div>` : ''}
+          <div style="height:24px; border-radius:99px; background:rgba(244,237,229,0.09); overflow:hidden;">
+            <div style="height:100%; width:${(pL * left.pct).toFixed(1)}%; border-radius:99px; background:linear-gradient(90deg, #870812, #C22937, #F4EDE5); box-shadow:0 0 18px rgba(194,41,55,0.45);"></div>
+          </div>
+          <div style="margin-top:18px; font-family:'Inter',sans-serif; font-size:50px; font-weight:700; letter-spacing:-0.03em; color:#F4EDE5;">${Math.round(pL * left.pct)}%</div>
+        </div>
+
+        <div style="
+          background:rgba(100,119,129,0.10);
+          border:1.5px solid rgba(100,119,129,0.34);
+          border-radius:24px; padding:30px 28px;
+          opacity:${showR ? easeOutCubic((localT - (revR - 0.12)) / 0.24).toFixed(3) : '0.26'};
+          transform:translateY(${showR ? '0' : '12'}px);
+        ">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:${right.sub ? '10px' : '26px'};">
+            <span style="font-family:'Inter',sans-serif; font-size:38px; font-weight:700; letter-spacing:-0.02em; color:#DCE3E8;">${escHtml(right.label)}</span>
+            <span style="padding:7px 16px; border-radius:999px; background:rgba(100,119,129,0.28); color:#DCE3E8; font-family:'Inter',sans-serif; font-size:21px; font-weight:700; white-space:nowrap;">${escHtml(right.badge)}</span>
+          </div>
+          ${right.sub ? `<div style="font-family:'Inter',sans-serif; font-size:22px; color:#9AA8B0; margin-bottom:24px;">${escHtml(right.sub)}</div>` : ''}
+          <div style="height:24px; border-radius:99px; background:rgba(244,237,229,0.08); overflow:hidden;">
+            <div style="height:100%; width:${(pR * right.pct).toFixed(1)}%; border-radius:99px; background:linear-gradient(90deg, #4B5B64, #647781, #9AA8B0);"></div>
+          </div>
+          <div style="margin-top:18px; font-family:'Inter',sans-serif; font-size:50px; font-weight:700; letter-spacing:-0.03em; color:#9AA8B0;">${Math.round(pR * right.pct)}%</div>
+        </div>
+      </div>
+    </div>
+  `;
+  const animating = (localT < 0.42) || (localT >= revL && localT <= revL + 0.80) || (localT >= revR - 0.16 && localT <= revR + 0.80);
+  return animating ? `cmp:${Math.round(localT * 24)}` : `cmp:S:${Math.round(pL*100)}:${Math.round(pR*100)}`;
+}
+
+function renderNotesShowcase(sc, localT, topEl) {
+  const p = easeOutCubic(localT / 0.34);
+  const eyebrow = sc.eyebrow !== undefined ? sc.eyebrow : '';
+  const strongLabel = sc.strong_label || 'Robustas';
+  const lightLabel = sc.light_label || 'Leves / Cítricas';
+  const strongItems = sc.strong_items || [];
+  const lightItems = sc.light_items || [];
+  let anyAnimating = localT < 0.42;
+  let stateSig = '';
+
+  function buildPills(items, isStrong) {
+    return items.map((it) => {
+      const revealAt = it.reveal_at ?? 0;
+      const shown = localT >= revealAt;
+      if (localT >= revealAt - 0.04 && localT <= revealAt + 0.56) anyAnimating = true;
+      stateSig += shown ? '1' : '0';
+
+      const pp = easeOutCubic((localT - revealAt) / 0.24);
+      const op = shown ? clamp01((localT - revealAt) / 0.14) : 0.20;
+      const scVal = shown ? (0.94 + 0.06 * pp) : 0.97;
+      const bg = isStrong
+        ? (shown ? 'rgba(135,8,18,0.28)' : 'rgba(244,237,229,0.03)')
+        : (shown ? 'rgba(100,119,129,0.22)' : 'rgba(244,237,229,0.03)');
+      const brd = isStrong
+        ? (shown ? 'rgba(194,41,55,0.62)' : 'rgba(244,237,229,0.08)')
+        : (shown ? 'rgba(100,119,129,0.48)' : 'rgba(244,237,229,0.07)');
+      const barColor = isStrong ? 'linear-gradient(90deg, #870812, #F4EDE5)' : '#647781';
+      const dotColor = isStrong ? '#C22937' : '#647781';
+      const barW = shown ? (isStrong ? 90 : 30) * easeOutExpo((localT - revealAt) / 0.48) : 0;
+
+      return `
+        <div style="
+          display:flex; align-items:center; justify-content:space-between;
+          padding:18px 24px; border-radius:18px;
+          background:${bg}; border:1.5px solid ${brd};
+          opacity:${op.toFixed(3)}; transform:scale(${scVal.toFixed(4)});
+        ">
+          <div style="display:flex; align-items:center; gap:14px;">
+            <span style="width:12px; height:12px; border-radius:50%; background:${shown ? dotColor : '#444'};"></span>
+            <span style="font-family:'Inter',sans-serif; font-size:34px; font-weight:700; letter-spacing:-0.02em; color:${shown ? '#FFFFFF' : '#6B6768'};">${escHtml(it.name)}</span>
+          </div>
+          <div style="width:94px; height:10px; border-radius:99px; background:rgba(244,237,229,0.08); overflow:hidden;">
+            <div style="height:100%; width:${barW.toFixed(1)}%; background:${barColor}; border-radius:99px;"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  topEl.innerHTML = `
+    <div class="split-grid-bg"></div>
+    <div class="glass-card" style="
+      width:100%; max-width:960px; padding:36px 40px;
+      transform:translateY(${((1 - p) * 20).toFixed(1)}px); opacity:${p.toFixed(3)};
+    ">
+      ${eyebrow ? `<div style="margin-bottom:20px;"><div class="eyebrow"><span class="eyebrow-dot"></span><span>${escHtml(eyebrow)}</span></div></div>` : ''}
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:26px;">
+        <div>
+          <div style="font-family:'Inter',sans-serif; font-size:24px; font-weight:700; color:#F4EDE5; margin-bottom:16px; letter-spacing:0.04em; text-transform:uppercase;">
+            <span style="color:#C22937;">●</span> ${escHtml(strongLabel)}
+          </div>
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            ${buildPills(strongItems, true)}
+          </div>
+        </div>
+        <div>
+          <div style="font-family:'Inter',sans-serif; font-size:24px; font-weight:700; color:#9AA8B0; margin-bottom:16px; letter-spacing:0.04em; text-transform:uppercase;">
+            <span style="color:#647781;">○</span> ${escHtml(lightLabel)}
+          </div>
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            ${buildPills(lightItems, false)}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  return anyAnimating ? `notes:${Math.round(localT * 24)}` : `notes:S:${stateSig}`;
+}
+
+function renderQuoteDebunk(sc, localT, topEl, fullEl, mode) {
+  const preStamped = Boolean(sc.stamped_immediately);
+  const stampAt = sc.stamp_at ?? 2.8;
+  const showStamp = preStamped || (stampAt >= 0 && localT >= stampAt);
+  const p = preStamped ? 1.0 : easeOutCubic(localT / 0.34);
+  const pStamp = preStamped
+    ? easeOutBack(localT / 0.24)
+    : easeOutBack((localT - stampAt) / 0.24);
+  const quote = sc.quote || '“Esse perfume é bom, o fixador é importado!”';
+  const stamp = sc.stamp_text || 'MENTIRA • NÃO EXISTE';
+  const compact = mode === 'full';
+  const cardCls = compact ? 'glass-float' : 'glass-card';
+
+  const cardHtml = `
+    <div class="${cardCls}" style="
+      width:100%; max-width:${compact ? '900px' : '940px'};
+      padding:${compact ? '30px 38px' : '38px 46px'};
+      position:relative; text-align:center;
+      border-color:${showStamp ? 'rgba(194,41,55,0.60)' : 'rgba(244,237,229,0.16)'};
+      transform:translateY(${((1 - p) * 24).toFixed(1)}px); opacity:${p.toFixed(3)};
+    ">
+      <div style="margin-bottom:18px;">
+        <div class="eyebrow">
+          <span class="eyebrow-dot ${showStamp ? '' : 'slate'}"></span>
+          <span>${escHtml(sc.eyebrow || 'PAPO DE VENDEDOR')}</span>
+        </div>
+      </div>
+
+      <div style="
+        background:rgba(244,237,229,0.05);
+        border:1px solid rgba(244,237,229,0.10);
+        border-radius:22px; padding:${compact ? '24px 28px' : '28px 34px'}; margin-bottom:${showStamp ? '20px' : '14px'};
+      ">
+        <div class="serif-italic" style="
+          font-size:${compact ? '46px' : '52px'}; line-height:1.16;
+          color:${showStamp ? 'rgba(244,237,229,0.44)' : '#F4EDE5'};
+          text-decoration:${showStamp ? 'line-through' : 'none'};
+          text-decoration-color:#C22937;
+        ">${escHtml(quote)}</div>
+      </div>
+
+      ${showStamp ? `
+        <div style="
+          display:inline-flex; align-items:center; gap:14px;
+          padding:13px 36px; border-radius:999px;
+          background:rgba(135,8,18,0.52);
+          border:2px solid #C22937;
+          box-shadow:0 0 34px rgba(135,8,18,0.68);
+          transform:scale(${(1.26 - 0.26 * pStamp).toFixed(4)}) rotate(-2deg);
+          opacity:${clamp01(preStamped ? localT / 0.08 : (localT - stampAt) / 0.08).toFixed(3)};
+        ">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F4EDE5" stroke-width="3" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          <span style="font-size:28px; font-weight:800; letter-spacing:0.10em; color:#F4EDE5;">${escHtml(stamp)}</span>
+        </div>` : `
+        <div style="font-size:22px; color:#9AA8B0; font-weight:600;">Você já ouviu isso antes?</div>`}
+    </div>
+  `;
+
+  if (mode === 'split') {
+    topEl.innerHTML = `<div class="split-grid-bg"></div>${cardHtml}`;
+  } else {
+    fullEl.innerHTML = `<div style="position:absolute; top:54%; transform:translateY(-50%); left:64px; right:64px; display:flex; justify-content:center;">${cardHtml}</div>`;
+  }
+
+  const animating = (!preStamped && localT < 0.40) || (preStamped && localT < 0.32) || (!preStamped && stampAt >= 0 && localT >= stampAt - 0.06 && localT <= stampAt + 0.34);
+  return animating ? `quote:${Math.round(localT * 24)}` : `quote:S:${showStamp ? 1 : 0}`;
+}
+
+function renderChecklistReveal(sc, localT, topEl, fullEl, mode) {
+  const p = easeOutCubic(localT / 0.34);
+  const items = sc.items || [];
+  const compact = mode === 'full';
+  let anyAnimating = localT < 0.42;
+  let stateSig = '';
+
+  const rows = items.map((it) => {
+    const at = it.reveal_at ?? 0;
+    const shown = localT >= at;
+    if (localT >= at - 0.04 && localT <= at + 0.38) anyAnimating = true;
+    stateSig += shown ? '1' : '0';
+    const pp = easeOutBack((localT - at) / 0.26);
+    const op = shown ? clamp01((localT - at) / 0.14) : (compact ? 0.0 : 0.22);
+
+    if (compact && !shown) return '';
+    return `
+      <div style="
+        display:flex; align-items:center; gap:18px;
+        padding:${compact ? '16px 24px' : '18px 24px'}; border-radius:20px;
+        background:${shown ? 'rgba(22,18,19,0.88)' : 'rgba(244,237,229,0.03)'};
+        border:1.5px solid ${shown ? 'rgba(194,41,55,0.52)' : 'rgba(244,237,229,0.08)'};
+        box-shadow:${compact ? '0 12px 30px rgba(0,0,0,0.48)' : 'none'};
+        opacity:${op.toFixed(3)};
+        transform:translateY(${shown ? ((1 - pp) * -14).toFixed(1) : '0'}px);
+      ">
+        <div style="
+          width:42px; height:42px; border-radius:50%; flex-shrink:0;
+          background:${shown ? 'linear-gradient(135deg, #870812, #C22937)' : 'rgba(244,237,229,0.06)'};
+          display:flex; align-items:center; justify-content:center;
+        ">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="${shown ? '#F4EDE5' : '#666'}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <div style="text-align:left;">
+          <div style="font-size:${compact ? '28px' : '30px'}; font-weight:800; color:${shown ? '#F4EDE5' : '#7A746B'};">${escHtml(it.title)}</div>
+          ${it.sub ? `<div style="font-size:19px; color:${shown ? '#9AA8B0' : '#555'}; margin-top:2px;">${escHtml(it.sub)}</div>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (compact) {
+    fullEl.innerHTML = `
+      <div style="position:absolute; top:54%; transform:translateY(-50%); left:64px; right:64px; display:flex; flex-direction:column; align-items:center;">
+        ${sc.eyebrow ? `<div class="eyebrow" style="margin-bottom:18px; background:rgba(11,10,11,0.72); opacity:${p.toFixed(3)};"><span class="eyebrow-dot"></span><span>${escHtml(sc.eyebrow)}</span></div>` : ''}
+        <div style="width:100%; max-width:880px; display:flex; flex-direction:column; gap:13px;">
+          ${rows}
+        </div>
+      </div>
+    `;
+  } else {
+    topEl.innerHTML = `
+      <div class="split-grid-bg"></div>
+      <div class="glass-card" style="
+        width:100%; max-width:960px; padding:30px 38px;
+        transform:translateY(${((1 - p) * 22).toFixed(1)}px); opacity:${p.toFixed(3)};
+      ">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+          <div class="eyebrow"><span class="eyebrow-dot"></span><span>${escHtml(sc.eyebrow || 'A VERDADE')}</span></div>
+          <span style="font-size:19px; font-weight:700; color:#9AA8B0;">${escHtml(sc.tag || 'PERFUMARIA REAL')}</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:13px;">
+          ${rows}
+        </div>
+      </div>
+    `;
+  }
+  return anyAnimating ? `chk:${Math.round(localT * 24)}` : `chk:S:${stateSig}`;
+}
+
+function renderCtaOutro(sc, localT, fullEl) {
+  const p = easeOutCubic(localT / 0.34);
+  const headline = sc.headline || 'Curtiu esse conteúdo?';
+  const likeLabel = sc.like_text || 'Curtir';
+  const followLabel = sc.follow_text || 'Seguir';
+  const likeAt = sc.like_at ?? 0.55;
+  const followAt = sc.follow_at ?? 1.25;
+  const likeOn = localT >= likeAt;
+  const followOn = localT >= followAt;
+  const pLike = likeOn ? easeOutBack((localT - likeAt) / 0.24) : 0;
+  const pFollow = followOn ? easeOutBack((localT - followAt) / 0.24) : 0;
+  const torreUrl = window.__BRAND__.torre_url;
+
+  const likeScale = likeOn ? (1.0 + 0.06 * Math.sin(clamp01((localT - likeAt) / 0.28) * Math.PI) + 0.02 * clamp01(pLike)) : 1.0;
+  const followScale = followOn ? (1.0 + 0.06 * Math.sin(clamp01((localT - followAt) / 0.28) * Math.PI) + 0.02 * clamp01(pFollow)) : 1.0;
+
+  fullEl.innerHTML = `
+    <div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0 64px; text-align:center;">
+      <div class="glass-card" style="
+        width:100%; max-width:860px; padding:54px 48px 52px;
+        border:1.5px solid rgba(244,237,229,0.20);
+        transform:scale(${(0.92 + 0.08 * p).toFixed(4)});
+        opacity:${easeOutCubic(localT / 0.22).toFixed(3)};
+      ">
+        ${torreUrl ? `
+          <div style="display:flex; justify-content:center; margin-bottom:26px;">
+            <img src="${torreUrl}" style="height:178px; width:auto; object-fit:contain; filter:brightness(0) invert(1) drop-shadow(0 8px 26px rgba(255,255,255,0.22));" />
+          </div>` : ''}
+
+        <div style="font-family:'Inter',sans-serif; font-size:50px; font-weight:700; letter-spacing:-0.025em; line-height:1.10; margin-bottom:38px; color:#FFFFFF;">
+          ${escHtml(headline)}
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:center; gap:24px;">
+          <!-- Botão Curtir -->
+          <div style="
+            min-width:295px; padding:22px 36px; border-radius:999px;
+            display:inline-flex; align-items:center; justify-content:center; gap:14px;
+            background:${likeOn ? 'linear-gradient(135deg, #870812 0%, #C22937 100%)' : 'rgba(244,237,229,0.06)'};
+            border:2px solid ${likeOn ? 'rgba(255,255,255,0.68)' : 'rgba(244,237,229,0.18)'};
+            color:${likeOn ? '#FFFFFF' : 'rgba(244,237,229,0.58)'};
+            font-family:'Inter',sans-serif; font-size:34px; font-weight:700; letter-spacing:-0.01em;
+            box-shadow:${likeOn ? '0 12px 42px rgba(194,41,55,0.72), 0 0 24px rgba(194,41,55,0.45)' : 'none'};
+            transform:scale(${likeScale.toFixed(4)});
+          ">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="${likeOn ? '#FFFFFF' : 'none'}" stroke="${likeOn ? '#FFFFFF' : 'rgba(244,237,229,0.62)'}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            <span>${escHtml(likeLabel)}</span>
+          </div>
+
+          <!-- Botão Seguir -->
+          <div style="
+            min-width:295px; padding:22px 36px; border-radius:999px;
+            display:inline-flex; align-items:center; justify-content:center; gap:14px;
+            background:${followOn ? 'linear-gradient(135deg, #870812 0%, #C22937 100%)' : 'rgba(244,237,229,0.06)'};
+            border:2px solid ${followOn ? 'rgba(255,255,255,0.68)' : 'rgba(244,237,229,0.18)'};
+            color:${followOn ? '#FFFFFF' : 'rgba(244,237,229,0.58)'};
+            font-family:'Inter',sans-serif; font-size:34px; font-weight:700; letter-spacing:-0.01em;
+            box-shadow:${followOn ? '0 12px 42px rgba(194,41,55,0.72), 0 0 24px rgba(194,41,55,0.45)' : 'none'};
+            transform:scale(${followScale.toFixed(4)});
+          ">
+            ${followOn
+              ? `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`
+              : `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="rgba(244,237,229,0.62)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>`}
+            <span>${escHtml(followLabel)}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const anim = (localT < 0.38)
+    || (localT >= likeAt - 0.04 && localT <= likeAt + 0.34)
+    || (localT >= followAt - 0.04 && localT <= followAt + 0.34);
+  return anim ? `cta:${Math.round(localT * 24)}` : `cta:S:${likeOn ? 1 : 0}:${followOn ? 1 : 0}`;
+}
+
+function renderCallouts(t, mode) {
+  const layer = document.getElementById('callout-layer');
+  const list = (window.__DATA__ && window.__DATA__.callouts) || [];
+  let active = null;
+  let activeIdx = -1;
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    if (t >= c.start && t <= c.end) {
+      active = c;
+      activeIdx = i;
+      break;
+    }
+  }
+  if (!active) {
+    layer.innerHTML = '';
+    return 'co:none';
+  }
+  const dur = Math.max(0.4, active.end - active.start);
+  const lt = t - active.start;
+  const fadeIn = easeOutCubic(lt / 0.22);
+  const outStart = Math.max(0.24, dur - 0.24);
+  const fadeOut = lt > outStart ? 1 - easeOutCubic((lt - outStart) / 0.24) : 1.0;
+  const op = clamp01(fadeIn * fadeOut);
+  const dy = (1 - fadeIn) * 16 - (1 - fadeOut) * 10;
+  const topPx = mode === 'split' ? (active.y_split ?? 1410) : (active.y_full ?? 1035);
+  const sizePx = active.size ?? 74;
+
+  layer.innerHTML = `
+    <div style="
+      position:absolute; top:${topPx}px; left:64px; right:64px;
+      transform:translateY(calc(-50% + ${dy.toFixed(1)}px));
+      text-align:center; opacity:${op.toFixed(3)};
+    ">
+      <div style="
+        font-family:'Inter',sans-serif; font-size:${sizePx}px; font-weight:700;
+        letter-spacing:-0.025em; line-height:1.08; color:#FFFFFF;
+        text-shadow: 0 6px 28px rgba(0,0,0,0.92), 0 2px 8px rgba(0,0,0,0.98);
+      ">${escHtml(active.text || '')}</div>
+    </div>
+  `;
+  const inAnim = lt < 0.26 || lt > outStart - 0.04;
+  return inAnim ? `co${activeIdx}:${Math.round(lt * 24)}` : `co${activeIdx}:S`;
+}
+
+function renderGenericSplitCard(sc, localT, topEl) {
+  const p = easeOutCubic(localT / 0.34);
+  const pBar = easeOutExpo((localT - 0.14) / 0.65);
+  const eyebrow = sc.eyebrow || 'DESTAQUE';
+  const headline = sc.headline || '';
+  const accent = sc.accent_word || '';
+  const sub = sc.subheadline || '';
+
+  topEl.innerHTML = `
+    <div class="split-grid-bg"></div>
+    <div class="glass-card" style="
+      width:100%; max-width:950px; padding:38px 46px; text-align:left;
+      transform:translateY(${((1 - p) * 24).toFixed(1)}px); opacity:${p.toFixed(3)};
+    ">
+      <div class="eyebrow" style="margin-bottom:20px;">
+        <span class="eyebrow-dot"></span>
+        <span>${escHtml(eyebrow)}</span>
+      </div>
+      <div style="font-size:52px; font-weight:800; line-height:1.10; letter-spacing:-0.03em; margin-bottom:14px; color:#FFFFFF;">
+        ${escHtml(headline)} ${accent ? `<span class="serif-italic" style="font-size:64px; font-weight:400; color:#F4EDE5;">${escHtml(accent)}</span>` : ''}
+      </div>
+      ${sub ? `<div style="font-size:25px; color:#9AA8B0; line-height:1.34; margin-bottom:22px;">${escHtml(sub)}</div>` : ''}
+      <div style="height:8px; border-radius:99px; background:rgba(244,237,229,0.08); overflow:hidden;">
+        <div style="height:100%; width:${(pBar * 100).toFixed(1)}%; background:linear-gradient(90deg, #870812, #C22937, #F4EDE5); border-radius:99px;"></div>
+      </div>
+    </div>
+  `;
+  return localT < 0.85 ? `gsc:${Math.round(localT * 24)}` : 'gsc:S';
+}
+
+function renderGenericFullPill(sc, localT, fullEl) {
+  const p = easeOutCubic(localT / 0.30);
+  const fullHead = sc.headline || '';
+  const useTyping = Boolean(sc.typing);
+  const typeStart = sc.typing_start ?? 0.08;
+  const typeDur = sc.typing_duration ?? 0.95;
+  let headTxt = fullHead;
+  let showCaret = false;
+  let typingAnim = false;
+  if (useTyping) {
+    const tp = clamp01((localT - typeStart) / typeDur);
+    headTxt = fullHead.slice(0, Math.max(0, Math.round(fullHead.length * tp)));
+    showCaret = tp < 1.0 || (Math.floor(localT * 3.5) % 2 === 0);
+    if (localT <= typeStart + typeDur + 0.25) typingAnim = true;
+  }
+
+  fullEl.innerHTML = `
+    <div style="position:absolute; top:55%; transform:translateY(-50%); left:64px; right:64px; display:flex; flex-direction:column; align-items:center; text-align:center;">
+      <div class="glass-float" style="
+        padding:26px 48px; border-radius:26px;
+        border:1.5px solid rgba(244,237,229,0.22);
+        transform:scale(${(0.92 + 0.08 * p).toFixed(4)});
+        opacity:${easeOutCubic(localT / 0.18).toFixed(3)};
+      ">
+        ${sc.eyebrow ? `<div style="font-family:'Inter',sans-serif; font-size:19px; font-weight:700; letter-spacing:0.12em; color:#C22937; text-transform:uppercase; margin-bottom:8px;">${escHtml(sc.eyebrow)}</div>` : ''}
+        <div style="font-family:'Inter',sans-serif; font-size:52px; font-weight:700; letter-spacing:-0.025em; color:#FFFFFF;">
+          ${escHtml(headTxt)}${showCaret ? `<span style="display:inline-block;width:4px;height:44px;background:#C22937;margin-left:6px;vertical-align:-5px;border-radius:2px;"></span>` : ''}
+          ${(!useTyping && sc.accent_word) ? ` <span class="serif-italic" style="font-size:62px; font-weight:400; color:#F4EDE5;">${escHtml(sc.accent_word)}</span>` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+  return (localT < 0.36 || typingAnim) ? `gfp:${Math.round(localT * 24)}` : `gfp:S:${showCaret ? 1 : 0}`;
+}
+
+// ---------- MASTER FRAME CONTROLLER (returns stateKey for smart caching!) ----------
+
+window.initStoryboard = function(data, brand) {
+  window.__DATA__ = data;
+  if (brand) window.__BRAND__ = brand;
+};
+
+window.renderFrame = function(t) {
+  const data = window.__DATA__;
+  if (!data) return null;
+
+  const scenes = data.scenes || [];
+  let activeScene = scenes[0] || { mode: 'full', template: 'none', start: 0, end: 999 };
+  let sceneIdx = 0;
+  for (let i = 0; i < scenes.length; i++) {
+    const s = scenes[i];
+    if (t >= s.start && t < s.end) {
+      activeScene = s;
+      sceneIdx = i;
+      break;
+    }
+    if (i === scenes.length - 1 && t >= s.start) {
+      activeScene = s;
+      sceneIdx = i;
+    }
+  }
+
+  const mode = activeScene.mode || 'full';
+  const localT = Math.max(0, t - activeScene.start);
+
+  const maskSvg = document.getElementById('split-mask-svg');
+  const vigEl = document.getElementById('full-vignette');
+  const topEl = document.getElementById('top-canvas');
+  const fullEl = document.getElementById('full-canvas');
+
+  maskSvg.style.display = mode === 'split' ? 'block' : 'none';
+  vigEl.style.display = mode === 'full' ? 'block' : 'none';
+  topEl.innerHTML = '';
+  fullEl.innerHTML = '';
+
+  const tpl = activeScene.template || 'none';
+  let sceneKey = 'none';
+  if (tpl === 'hook_impact') sceneKey = renderHookImpact(activeScene, localT, fullEl);
+  else if (tpl === 'brand_badge') sceneKey = renderBrandBadge(activeScene, localT, fullEl);
+  else if (tpl === 'myth_bust') sceneKey = renderMythBust(activeScene, localT, topEl, fullEl, mode);
+  else if (tpl === 'science_vapor') sceneKey = renderScienceVapor(activeScene, localT, topEl);
+  else if (tpl === 'comparison_bars') sceneKey = renderComparisonBars(activeScene, localT, topEl);
+  else if (tpl === 'notes_showcase') sceneKey = renderNotesShowcase(activeScene, localT, topEl);
+  else if (tpl === 'quote_debunk') sceneKey = renderQuoteDebunk(activeScene, localT, topEl, fullEl, mode);
+  else if (tpl === 'checklist_reveal') sceneKey = renderChecklistReveal(activeScene, localT, topEl, fullEl, mode);
+  else if (tpl === 'cta_outro') sceneKey = renderCtaOutro(activeScene, localT, fullEl);
+  else if (tpl === 'generic_split_card') sceneKey = renderGenericSplitCard(activeScene, localT, topEl);
+  else if (tpl === 'generic_full_pill') sceneKey = renderGenericFullPill(activeScene, localT, fullEl);
+
+  const coKey = renderCallouts(t, mode);
+  const capKey = getCaptionKeyAndRender(t, mode);
+  return `s${sceneIdx}:${mode}:${sceneKey}|${coKey}|${capKey}`;
+};
+</script>
+</body>
+</html>

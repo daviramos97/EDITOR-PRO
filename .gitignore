@@ -1,0 +1,27 @@
+# Python cache & envs
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Secrets / API keys (never commit!)
+*key*.json
+.env
+.env.*
+
+# Heavy video folders (keep folders locally, don't bloat Git / exceed GitHub 100MB limit)
+Vídeo bruto/*
+Video bruto/*
+Vídeo pronto/*
+Video pronto/*
+Referências/*
+Referencias/*
+
+# Large auto-generated audio bed (regenerated automatically by editor/sfx_generator.py)
+editor/assets/sfx/ambient_bed.wav
+
+# OS / Temp files
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log
