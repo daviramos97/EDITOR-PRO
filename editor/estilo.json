@@ -58,6 +58,14 @@
     "saturation": 1.06,
     "sharpen": true
   },
+  "reels_zoom": {
+    "enabled": true,
+    "punch_zoom": 1.20,
+    "push_from": 1.00,
+    "push_to": 1.09,
+    "subcut_interval_sec": 2.2,
+    "face_anchor_y": 0.24
+  },
   "virtual_background": {
     "enabled": false,
     "image": "assets/cenarios/opcao3_estudio_noturno.jpg",

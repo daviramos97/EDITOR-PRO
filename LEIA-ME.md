@@ -2,7 +2,14 @@
 
 Pipeline local de edição automática para Instagram Reels (`1080×1920`, `24fps`, `1,3x`, áudio masterizado `-14 LUFS`) com direção de arte por IA (Gemini Flash) + fallback offline.
 
-## Como usar nos próximos vídeos (3 passos)
+## Como usar nos próximos vídeos
+
+### Opção A — Pela Interface (Recomendado)
+1. Dê dois cliques em **`ABRIR EDITOR.bat`** (abre a interface *La vie en Parfum* no seu navegador).
+2. Arraste ou selecione o vídeo bruto que você quer editar e clique em **Editar vídeo**.
+3. Acompanhe o progresso por etapas, assista ao preview e clique em **Baixar vídeo pronto** (ele também fica salvo automaticamente em `Vídeo pronto/`).
+
+### Opção B — Direto pelas pastas
 1. **Grave normal** (com pausas e erros — se errar uma frase, basta falar *"corta"* e repetir).
 2. **Jogue o vídeo bruto** dentro da pasta `Vídeo bruto/`.
 3. **Dê dois cliques em `EDITAR.bat`** (ou peça no chat: *"edita o vídeo novo / go!"*).
