@@ -31,6 +31,8 @@ LIBRARY_ROOT = PROJECT_ROOT / "Biblioteca Visual"
 NOTES_DIR = LIBRARY_ROOT / "notas"
 PERFUMES_DIR = LIBRARY_ROOT / "perfumes"
 PEXELS_KEY_PATH = Path(r"C:\Users\davir\EditorPRO_Engine\pexels_key.json")
+PIXABAY_KEY_PATH = Path(r"C:\Users\davir\EditorPRO_Engine\pixabay_key.json")
+GOOGLE_SEARCH_KEY_PATH = Path(r"C:\Users\davir\EditorPRO_Engine\google_search_key.json")
 
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp")
 USER_AGENT = "EditorPRO-LaVieEnParfum/2.0 (local-desktop-video-editor)"
@@ -71,6 +73,95 @@ def _load_pexels_key() -> str:
         except Exception:
             pass
     return ""
+
+
+def _load_pixabay_key() -> str:
+    env_k = os.environ.get("PIXABAY_API_KEY", "").strip()
+    if env_k:
+        return env_k
+    if PIXABAY_KEY_PATH.is_file():
+        try:
+            data = json.loads(PIXABAY_KEY_PATH.read_text(encoding="utf-8"))
+            return str(data.get("api_key") or "").strip()
+        except Exception:
+            pass
+    return ""
+
+
+def _load_google_search_config() -> tuple[str, str]:
+    env_k = os.environ.get("GOOGLE_SEARCH_API_KEY", "").strip()
+    env_cx = os.environ.get("GOOGLE_SEARCH_CX", "").strip()
+    if env_k and env_cx:
+        return env_k, env_cx
+    if GOOGLE_SEARCH_KEY_PATH.is_file():
+        try:
+            data = json.loads(GOOGLE_SEARCH_KEY_PATH.read_text(encoding="utf-8"))
+            k = str(data.get("api_key") or "").strip()
+            cx = str(data.get("cx") or "").strip()
+            if k and cx:
+                return k, cx
+        except Exception:
+            pass
+    return "", ""
+
+
+def _search_google_images(query: str, api_key: str, cx: str, limit: int = 8) -> list[dict[str, str]]:
+    """Busca oficial no Google Imagens via Google Custom Search JSON API (100 buscas/dia gratis)."""
+    params = urllib.parse.urlencode({
+        "key": api_key,
+        "cx": cx,
+        "q": query,
+        "searchType": "image",
+        "num": str(min(10, max(1, limit))),
+        "safe": "active",
+        "imgSize": "large",
+    })
+    url = f"https://www.googleapis.com/customsearch/v1?{params}"
+    data = _http_get_json(url, timeout=8)
+    out: list[dict[str, str]] = []
+    for item in data.get("items") or []:
+        link = item.get("link")
+        if not link:
+            continue
+        thumb = ((item.get("image") or {}).get("thumbnailLink")) or link
+        out.append({
+            "url": str(link),
+            "thumb": str(thumb),
+            "title": str(item.get("title") or query)[:60],
+            "source": "Google",
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _search_pixabay_images(query: str, api_key: str, limit: int = 8, vertical: bool = False) -> list[dict[str, str]]:
+    """Busca fotos editoriais HD gratuitas na Pixabay API."""
+    params = urllib.parse.urlencode({
+        "key": api_key,
+        "q": query[:95],
+        "image_type": "photo",
+        "orientation": "vertical" if vertical else "all",
+        "safesearch": "true",
+        "per_page": str(min(20, max(3, limit + 2))),
+    })
+    url = f"https://pixabay.com/api/?{params}"
+    data = _http_get_json(url, timeout=8)
+    out: list[dict[str, str]] = []
+    for hit in data.get("hits") or []:
+        img_u = hit.get("largeImageURL") or hit.get("webformatURL")
+        thumb_u = hit.get("webformatURL") or hit.get("previewURL") or img_u
+        if not img_u:
+            continue
+        out.append({
+            "url": str(img_u),
+            "thumb": str(thumb_u),
+            "title": str(hit.get("tags") or query)[:60],
+            "source": "Pixabay",
+        })
+        if len(out) >= limit:
+            break
+    return out
 
 
 def _http_get_json(url: str, headers: dict[str, str] | None = None, timeout: int = 8) -> dict[str, Any]:
@@ -260,7 +351,7 @@ def _search_openverse_images(query: str, limit: int = 8) -> list[dict[str, str]]
 
 
 def search_online_images(query: str, limit: int = 8) -> list[dict[str, str]]:
-    """Retorna multiplas opcoes de fotos reais (Openverse + Wikipedia + Wikimedia) para o modal de troca."""
+    """Retorna multiplas opcoes de fotos reais (Google Imagens -> Pixabay -> Wikipedia/Openverse/Wikimedia)."""
     results: list[dict[str, str]] = []
     seen_urls: set[str] = set()
 
@@ -270,13 +361,33 @@ def search_online_images(query: str, limit: int = 8) -> list[dict[str, str]]:
         seen_urls.add(url)
         results.append({"url": url, "thumb": thumb or url, "title": title[:60], "source": source})
 
+    # 0A. Google Imagens Oficial (se configurado)
+    g_key, g_cx = _load_google_search_config()
+    if g_key and g_cx:
+        try:
+            for it in _search_google_images(query, g_key, g_cx, limit=limit):
+                _add(it["url"], it["thumb"], it["title"], it["source"])
+        except Exception:
+            pass
+
+    # 0B. Pixabay HD (se configurado)
+    if len(results) < limit:
+        px_key = _load_pixabay_key()
+        if px_key:
+            try:
+                for it in _search_pixabay_images(query, px_key, limit=limit - len(results)):
+                    _add(it["url"], it["thumb"], it["title"], it["source"])
+            except Exception:
+                pass
+
     # 1. Wikipedia PageImage (curada)
-    try:
-        wp = _search_wikipedia_pageimage_url(query)
-        if wp:
-            _add(wp, wp, query, "Wikipedia")
-    except Exception:
-        pass
+    if len(results) < limit:
+        try:
+            wp = _search_wikipedia_pageimage_url(query)
+            if wp:
+                _add(wp, wp, query, "Wikipedia")
+        except Exception:
+            pass
 
     # 2. Openverse (fotos reais variadas, sem chave)
     try:
@@ -343,21 +454,61 @@ def download_and_save_url(url: str, dest_jpg: Path, portrait: bool = True) -> bo
 
 
 def resolve_note_image(slug: str, query: str, kind: str = "note") -> Path | None:
-    """Retorna imagem local existente ou (para notas botanicas) baixa e salva em cache permanente.
-    Perfumes comerciais usam apenas fotos oficiais salvas pelo usuario em Biblioteca Visual/perfumes/
-    (evita fotos aleatorias da Wikipedia).
+    """Retorna imagem local existente ou baixa e salva em cache permanente em Biblioteca Visual/.
+    - Perfumes: usa Google Imagens oficial (se configurado) -> salva em Biblioteca Visual/perfumes/.
+    - Notas: usa Pixabay -> Google Imagens -> Pexels -> Wikipedia -> Openverse -> Wikimedia.
     """
     ensure_library_folders()
     target_dir = PERFUMES_DIR if kind == "perfume" else NOTES_DIR
     existing = _find_local_asset(target_dir, slug)
     if existing:
         return existing
-    if kind == "perfume":
-        return None
 
     dest_jpg = target_dir / f"{slug}.jpg"
     img_url = None
     source_name = ""
+
+    g_key, g_cx = _load_google_search_config()
+    px_key = _load_pixabay_key()
+
+    # Perfumes comerciais: SOMENTE Google Imagens oficial (nunca foto aleatoria da Wikipedia!)
+    if kind == "perfume":
+        if not (g_key and g_cx):
+            return None
+        try:
+            g_hits = _search_google_images(query, g_key, g_cx, limit=3)
+            for gh in g_hits:
+                try:
+                    raw = _download_bytes(gh["url"], timeout=10)
+                    if _normalize_to_portrait_jpg(raw, dest_jpg, width=640, height=640):
+                        print(f"[BibliotecaVisual] + Baixada (Google): perfumes/{dest_jpg.name}", flush=True)
+                        return dest_jpg
+                except Exception:
+                    continue
+        except Exception as exc:
+            print(f"[BibliotecaVisual] Aviso Google perfume '{slug}': {exc}", flush=True)
+        return None
+
+    # Notas olfativas: 1) Pixabay HD (editorial, limpa) -> 2) Google Imagens -> 3) Pexels -> 4) Wikipedia/Openverse/Wikimedia
+    if px_key and not img_url:
+        try:
+            px_hits = _search_pixabay_images(query, px_key, limit=2, vertical=True)
+            if not px_hits:
+                px_hits = _search_pixabay_images(query, px_key, limit=2, vertical=False)
+            if px_hits:
+                img_url = px_hits[0]["url"]
+                source_name = "Pixabay"
+        except Exception:
+            img_url = None
+
+    if g_key and g_cx and not img_url:
+        try:
+            g_hits = _search_google_images(query, g_key, g_cx, limit=2)
+            if g_hits:
+                img_url = g_hits[0]["url"]
+                source_name = "Google"
+        except Exception:
+            img_url = None
 
     # 1. Tenta Pexels se o usuario configurou uma chave gratuita
     pexels_key = _load_pexels_key()
