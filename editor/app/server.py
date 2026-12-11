@@ -220,11 +220,15 @@ def upload():
                 409,
             )
 
-    dest_path = unique_destination(RAW_DIR, file.filename)
-    try:
-        file.save(str(dest_path))
-    except Exception as exc:
-        return jsonify({"ok": False, "error": f"Falha ao salvar o vídeo: {exc}"}), 500
+    RAW_DIR.mkdir(parents=True, exist_ok=True)
+    clean_name = sanitize_filename(file.filename)
+    dest_path = RAW_DIR / clean_name
+    reused_existing = dest_path.exists()
+    if not reused_existing:
+        try:
+            file.save(str(dest_path))
+        except Exception as exc:
+            return jsonify({"ok": False, "error": f"Falha ao salvar o vídeo: {exc}"}), 500
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     expected_out = OUT_DIR / f"{dest_path.stem}_PRONTO.mp4"
@@ -239,7 +243,10 @@ def upload():
         _job["finished_at"] = 0.0
         _job["error"] = ""
         _job["log_tail"] = deque(maxlen=60)
-        _job["log_tail"].append(f"Arquivo salvo em: Vídeo bruto/{dest_path.name}")
+        if reused_existing:
+            _job["log_tail"].append(f"Reutilizando bruto existente: Vídeo bruto/{dest_path.name} (sem cópia)")
+        else:
+            _job["log_tail"].append(f"Arquivo salvo em: Vídeo bruto/{dest_path.name}")
 
     worker = threading.Thread(
         target=_run_pipeline_worker,
