@@ -61,6 +61,7 @@ _job: dict[str, Any] = {
     "work_dir": "",
     "context_hint": "",
     "output_name": "",
+    "cover_name": "",
     "started_at": 0.0,
     "finished_at": 0.0,
     "error": "",
@@ -78,14 +79,15 @@ def sanitize_filename(name: str) -> str:
 
 
 def _cleanup_staging() -> None:
-    """Remove previews temporarios antigos para nao ocupar espaco em disco."""
+    """Remove previews temporarios antigos (video + capa) para nao ocupar espaco em disco."""
     if not OUT_DIR.exists():
         return
-    for p in OUT_DIR.glob("*.mp4"):
-        try:
-            p.unlink(missing_ok=True)
-        except Exception:
-            pass
+    for pattern in ("*.mp4", "*.jpg", "*.png"):
+        for p in OUT_DIR.glob(pattern):
+            try:
+                p.unlink(missing_ok=True)
+            except Exception:
+                pass
 
 
 def _build_storyboard_summary(work_dir: Path) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
@@ -232,10 +234,12 @@ def _run_pipeline_worker(
                     _job["error"] = f"Falha ao planejar roteiro (código {ret}).\n{tail}"
             else:
                 if ret == 0 and expected_output.exists():
+                    cover_candidate = OUT_DIR / f"{input_path.stem}_CAPA.jpg"
                     _job["state"] = "done"
                     _job["percent"] = 100
                     _job["stage"] = "Vídeo pronto!"
                     _job["output_name"] = expected_output.name
+                    _job["cover_name"] = cover_candidate.name if cover_candidate.is_file() else ""
                     _job["error"] = ""
                 else:
                     _job["state"] = "error"
@@ -281,6 +285,7 @@ def status():
                 "percent": _job["percent"],
                 "input_name": _job["input_name"],
                 "output_name": _job["output_name"],
+                "cover_name": _job["cover_name"],
                 "context_hint": _job["context_hint"],
                 "elapsed_sec": round(elapsed, 1),
                 "error": _job["error"],
@@ -482,6 +487,23 @@ def download_video(filename: str):
     )
 
 
+@app.route("/cover/<path:filename>")
+def serve_cover(filename: str):
+    target = _safe_output_path(filename)
+    return send_file(target, mimetype="image/jpeg")
+
+
+@app.route("/download-cover/<path:filename>")
+def download_cover(filename: str):
+    target = _safe_output_path(filename)
+    return send_file(
+        target,
+        mimetype="image/jpeg",
+        as_attachment=True,
+        download_name=target.name,
+    )
+
+
 @app.route("/reset", methods=["POST"])
 def reset():
     with _job_lock:
@@ -496,6 +518,7 @@ def reset():
         _job["work_dir"] = ""
         _job["context_hint"] = ""
         _job["output_name"] = ""
+        _job["cover_name"] = ""
         _job["started_at"] = 0.0
         _job["finished_at"] = 0.0
         _job["error"] = ""

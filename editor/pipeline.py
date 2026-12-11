@@ -24,6 +24,7 @@ from video_cutter import build_cut_raw_video, build_framed_base_video
 from background_studio import apply_virtual_background
 from audio_mixer import mix_final_audio
 from render_motion import render_and_composite
+from cover_generator import generate_cover_image
 
 
 VIDEO_EXTS = {".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm"}
@@ -125,6 +126,16 @@ def process_single_video(
         work_dir=work_dir,
         output_mp4=out_mp4,
         workers=workers,
+    )
+
+    # 7. Generate Instagram Feed Cover (1080x1920 with 4:5 safe zone)
+    out_cover = output_dir / f"{stem}_CAPA.jpg"
+    generate_cover_image(
+        base_video_path=cut_video_path,
+        storyboard=storyboard,
+        style=style,
+        work_dir=work_dir,
+        output_jpg=out_cover,
     )
 
     print(f"\n[Editor PRO] CONCLUIDO em {time.time() - t0:.1f}s!")

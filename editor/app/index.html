@@ -458,6 +458,61 @@
     color: var(--muted);
   }
 
+  .cover-row {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: rgba(244, 237, 229, 0.04);
+    border: 1px solid rgba(244, 237, 229, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    text-align: left;
+  }
+  .cover-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .cover-thumb {
+    width: 44px;
+    height: 78px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid rgba(244, 237, 229, 0.20);
+    flex-shrink: 0;
+    background: #0B0A0B;
+  }
+  .cover-meta-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #FFFFFF;
+  }
+  .cover-meta-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .btn-cover-dl {
+    padding: 9px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(244, 237, 229, 0.22);
+    background: rgba(135, 8, 18, 0.35);
+    color: var(--cream);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background 0.15s ease;
+  }
+  .btn-cover-dl:hover {
+    background: rgba(194, 41, 55, 0.62);
+  }
+
   /* ---- ERROR ---- */
   .error-box {
     margin-top: 16px;
@@ -579,6 +634,17 @@
           </div>
           <div id="ig-caption" class="copy-body"></div>
           <div id="ig-hashtags" class="copy-tags"></div>
+        </div>
+
+        <div id="cover-card" class="cover-row hidden">
+          <div class="cover-left">
+            <img id="cover-thumb" class="cover-thumb" alt="Capa do Feed" />
+            <div>
+              <div class="cover-meta-title">Capa pronta para o Feed (4:5)</div>
+              <div class="cover-meta-sub">1080×1920 com zona segura centralizada</div>
+            </div>
+          </div>
+          <a id="btn-download-cover" class="btn-cover-dl" href="#" download>Baixar capa</a>
         </div>
 
         <a id="btn-download" class="btn-primary" href="#" download>
@@ -780,6 +846,15 @@ async function checkStatus() {
       $('done-name').textContent = data.output_name;
       $('done-badge').textContent = `✓ Pronto em ${fmtTime(data.elapsed_sec)}`;
       renderInstagramCopy(data.instagram_copy);
+      if (data.cover_name) {
+        const covEnc = encodeURIComponent(data.cover_name);
+        $('cover-thumb').src = `/cover/${covEnc}?t=${Date.now()}`;
+        $('btn-download-cover').href = `/download-cover/${covEnc}`;
+        $('btn-download-cover').setAttribute('download', data.cover_name);
+        $('cover-card').classList.remove('hidden');
+      } else {
+        $('cover-card').classList.add('hidden');
+      }
     } else if (data.state === 'error') {
       stopPolling();
       showView('error');
