@@ -26,6 +26,7 @@ from typing import Any
 EDITOR_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = EDITOR_DIR.parent
 CATALOG_PATH = EDITOR_DIR / "perfumaria_catalogo.json"
+PERFUMES_CATALOG_PATH = EDITOR_DIR / "perfumes_catalogo.json"
 LIBRARY_ROOT = PROJECT_ROOT / "Biblioteca Visual"
 NOTES_DIR = LIBRARY_ROOT / "notas"
 PERFUMES_DIR = LIBRARY_ROOT / "perfumes"
@@ -228,14 +229,128 @@ def _normalize_to_portrait_jpg(raw_bytes: bytes, dest_jpg: Path, width: int = 10
             pass
 
 
-def resolve_note_image(slug: str, query: str) -> Path | None:
+def _search_openverse_images(query: str, limit: int = 8) -> list[dict[str, str]]:
+    """Busca fotos reais na Openverse API (gratuita, sem chave, sem CAPTCHA)."""
+    params = urllib.parse.urlencode({
+        "q": query,
+        "page_size": str(min(12, limit + 4)),
+        "mature": "false",
+    })
+    url = f"https://api.openverse.org/v1/images/?{params}"
+    data = _http_get_json(url, timeout=8)
+    out: list[dict[str, str]] = []
+    for item in data.get("results") or []:
+        img_u = item.get("url")
+        thumb_u = item.get("thumbnail") or img_u
+        if not img_u:
+            continue
+        w = int(item.get("width") or 0)
+        h = int(item.get("height") or 0)
+        if w and h and (w < 220 or h < 220):
+            continue
+        out.append({
+            "url": str(img_u),
+            "thumb": str(thumb_u),
+            "title": str(item.get("title") or query)[:60],
+            "source": "Openverse",
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
+def search_online_images(query: str, limit: int = 8) -> list[dict[str, str]]:
+    """Retorna multiplas opcoes de fotos reais (Openverse + Wikipedia + Wikimedia) para o modal de troca."""
+    results: list[dict[str, str]] = []
+    seen_urls: set[str] = set()
+
+    def _add(url: str, thumb: str, title: str, source: str):
+        if not url or url in seen_urls or len(results) >= limit:
+            return
+        seen_urls.add(url)
+        results.append({"url": url, "thumb": thumb or url, "title": title[:60], "source": source})
+
+    # 1. Wikipedia PageImage (curada)
+    try:
+        wp = _search_wikipedia_pageimage_url(query)
+        if wp:
+            _add(wp, wp, query, "Wikipedia")
+    except Exception:
+        pass
+
+    # 2. Openverse (fotos reais variadas, sem chave)
+    try:
+        for it in _search_openverse_images(query, limit=limit):
+            _add(it["url"], it["thumb"], it["title"], it["source"])
+    except Exception:
+        pass
+
+    # 3. Wikimedia Commons (multiplos resultados - tenta query cheia e depois versao mais ampla)
+    if len(results) < limit:
+        wm_queries = [query]
+        short_q = re.sub(r"\b(perfume|bottle|fragrance)\b", "", query, flags=re.I).strip()
+        if short_q and short_q.lower() != query.lower():
+            wm_queries.append(short_q)
+        toks = short_q.split() if short_q else query.split()
+        if len(toks) > 1:
+            wm_queries.append(toks[-1])
+
+        bad = ("map", "logo", "icon", "diagram", "structure", "chemical", "molecule", "flag", "stamp", "drawing")
+        for wq in wm_queries:
+            if len(results) >= limit:
+                break
+            try:
+                params = urllib.parse.urlencode({
+                    "action": "query",
+                    "generator": "search",
+                    "gsrsearch": f"{wq} filetype:bitmap",
+                    "gsrnamespace": "6",
+                    "gsrlimit": "10",
+                    "prop": "imageinfo",
+                    "iiprop": "url|mime|size",
+                    "iiurlwidth": "800",
+                    "format": "json",
+                })
+                data = _http_get_json(f"https://commons.wikimedia.org/w/api.php?{params}", timeout=8)
+                pages = (data.get("query") or {}).get("pages") or {}
+                for page in sorted(pages.values(), key=lambda p: p.get("index", 999)):
+                    title = (page.get("title") or "").replace("File:", "")
+                    if any(b in title.lower() for b in bad):
+                        continue
+                    infos = page.get("imageinfo") or []
+                    if not infos:
+                        continue
+                    info = infos[0]
+                    if (info.get("mime") or "").lower() not in ("image/jpeg", "image/png", "image/webp"):
+                        continue
+                    w, h = int(info.get("width") or 0), int(info.get("height") or 0)
+                    if w < 220 or h < 220:
+                        continue
+                    u = str(info.get("thumburl") or info.get("url") or "")
+                    _add(u, u, title, "Wikimedia")
+            except Exception:
+                pass
+
+    return results
+
+
+def download_and_save_url(url: str, dest_jpg: Path, portrait: bool = True) -> bool:
+    """Baixa uma imagem de URL escolhida pelo usuario e normaliza via FFmpeg."""
+    raw = _download_bytes(url, timeout=12)
+    if portrait:
+        return _normalize_to_portrait_jpg(raw, dest_jpg, width=1080, height=1920)
+    return _normalize_to_portrait_jpg(raw, dest_jpg, width=640, height=640)
+
+
+def resolve_note_image(slug: str, query: str, kind: str = "note") -> Path | None:
     """Retorna imagem local existente ou baixa e salva em cache permanente."""
     ensure_library_folders()
-    existing = _find_local_asset(NOTES_DIR, slug)
+    target_dir = PERFUMES_DIR if kind == "perfume" else NOTES_DIR
+    existing = _find_local_asset(target_dir, slug)
     if existing:
         return existing
 
-    dest_jpg = NOTES_DIR / f"{slug}.jpg"
+    dest_jpg = target_dir / f"{slug}.jpg"
     img_url = None
     source_name = ""
 
@@ -249,7 +364,7 @@ def resolve_note_image(slug: str, query: str) -> Path | None:
         except Exception:
             img_url = None
 
-    # 2. Wikipedia PageImages API (foto principal curada do artigo - gratuita, sem chave)
+    # 2. Wikipedia PageImages API (foto principal curada do artigo)
     if not img_url:
         try:
             img_url = _search_wikipedia_pageimage_url(query)
@@ -258,7 +373,17 @@ def resolve_note_image(slug: str, query: str) -> Path | None:
         except Exception:
             img_url = None
 
-    # 3. Fallback: Wikimedia Commons API (gratuita, sem chave)
+    # 3. Openverse API (otimo para frascos de perfume e ingredientes)
+    if not img_url:
+        try:
+            ov = _search_openverse_images(query, limit=2)
+            if ov:
+                img_url = ov[0]["url"]
+                source_name = "Openverse"
+        except Exception:
+            img_url = None
+
+    # 4. Fallback: Wikimedia Commons API
     if not img_url:
         try:
             img_url = _search_wikimedia_image_url(query)
@@ -272,8 +397,9 @@ def resolve_note_image(slug: str, query: str) -> Path | None:
 
     try:
         raw = _download_bytes(img_url, timeout=10)
-        if _normalize_to_portrait_jpg(raw, dest_jpg, width=1080, height=1920):
-            print(f"[BibliotecaVisual] + Baixada HD ({source_name}): {dest_jpg.name}", flush=True)
+        w, h = (640, 640) if kind == "perfume" else (1080, 1920)
+        if _normalize_to_portrait_jpg(raw, dest_jpg, width=w, height=h):
+            print(f"[BibliotecaVisual] + Baixada ({source_name}): {target_dir.name}/{dest_jpg.name}", flush=True)
             return dest_jpg
     except Exception as exc:
         print(f"[BibliotecaVisual] Aviso: falha ao baixar '{slug}': {exc}", flush=True)
@@ -305,7 +431,26 @@ def _build_alias_index() -> tuple[dict[str, dict[str, Any]], int]:
                 alias_map[norm] = entry
                 max_ngram = max(max_ngram, len(norm.split()))
 
-    # 2. Perfumes manuais adicionados pelo usuario em Biblioteca Visual/perfumes/
+    # 2. Catalogo oficial de grandes perfumes designer (masculinos e femininos)
+    if PERFUMES_CATALOG_PATH.is_file():
+        pdata = json.loads(PERFUMES_CATALOG_PATH.read_text(encoding="utf-8"))
+        for item in pdata.get("perfumes", []):
+            entry = {
+                "slug": item["slug"],
+                "label": str(item["label"]).upper(),
+                "category": item.get("brand", "PERFUME").upper(),
+                "query": item.get("query", f"{item['label']} perfume bottle"),
+                "kind": "perfume",
+                "local_path": None,
+            }
+            for al in item.get("aliases", [item["label"]]):
+                norm = normalize_text(al)
+                if not norm:
+                    continue
+                alias_map[norm] = entry
+                max_ngram = max(max_ngram, len(norm.split()))
+
+    # 3. Perfumes manuais adicionados pelo usuario em Biblioteca Visual/perfumes/ (prioridade maxima!)
     if PERFUMES_DIR.exists():
         for p in PERFUMES_DIR.iterdir():
             if not p.is_file() or p.suffix.lower() not in IMAGE_EXTS:
@@ -316,15 +461,15 @@ def _build_alias_index() -> tuple[dict[str, dict[str, Any]], int]:
                 continue
             alias_map[norm] = {
                 "slug": p.stem,
-                "label": pretty.title(),
-                "category": "Perfume",
+                "label": pretty.upper(),
+                "category": "PERFUME",
                 "query": pretty,
                 "kind": "perfume",
                 "local_path": p,
             }
             max_ngram = max(max_ngram, len(norm.split()))
 
-    return alias_map, min(max_ngram, 4)
+    return alias_map, min(max_ngram, 5)
 
 
 def detect_and_resolve_popups(
@@ -380,30 +525,36 @@ def detect_and_resolve_popups(
             t_start = max(0.0, float(words[i]["start"]) - 0.06)
             slug = matched_entry["slug"]
 
-            # Opcao A: graficos ricos (split) e cenas-chave sempre tem prioridade!
-            # No modo fullscreen_slow, o B-Roll entra apenas nas cenas livres (mode=='full' e template 'none'/'generic_full_pill').
+            # Perfumes designer: sempre aparecem em card lateral (direita/esquerda) por 2.0s com nome em CAIXA ALTA!
+            # Notas olfativas: respeitam graficos split e entram em fullscreen_slow / Triptych nas cenas livres.
             sc = _scene_at(t_start)
             sc_mode = (sc or {}).get("mode", "full")
             tpl = (sc or {}).get("template", "none")
-            if position_mode == "fullscreen_slow":
+            is_perfume = matched_entry["kind"] == "perfume"
+            item_display_mode = "side_alternating" if is_perfume else position_mode
+            item_dur = 2.0 if is_perfume else popup_dur
+
+            if is_perfume:
+                allowed = tpl != "cta_outro"
+            elif position_mode == "fullscreen_slow":
                 allowed = (sc_mode == "full") and (tpl in ("none", "generic_full_pill"))
             else:
                 allowed = tpl not in ("cta_outro", "notes_showcase")
 
             if allowed and (t_start - last_seen.get(slug, -999.0) >= min_gap_same):
-                img_path = matched_entry["local_path"] or resolve_note_image(slug, matched_entry["query"])
+                img_path = matched_entry["local_path"] or resolve_note_image(slug, matched_entry["query"], kind=matched_entry["kind"])
                 if img_path and img_path.is_file():
                     sc_end = float((sc or {}).get("end", duration))
-                    max_end = min(duration - 0.15, sc_end - 0.04) if position_mode == "fullscreen_slow" else (duration - 0.15)
-                    t_end = round(min(max_end, t_start + popup_dur), 3)
+                    max_end = min(duration - 0.15, sc_end - 0.04) if item_display_mode == "fullscreen_slow" else (duration - 0.15)
+                    t_end = round(min(max_end, t_start + item_dur), 3)
                     if t_end - t_start >= 0.70:
                         hits.append({
                             "slug": slug,
-                            "label": matched_entry["label"],
+                            "label": str(matched_entry["label"]).upper(),
                             "category": matched_entry["category"],
                             "kind": matched_entry["kind"],
                             "image_path": str(img_path.resolve()),
-                            "display_mode": position_mode,
+                            "display_mode": item_display_mode,
                             "kb_from": kb_from,
                             "kb_to": kb_to,
                             "start": round(t_start, 3),
@@ -414,17 +565,27 @@ def detect_and_resolve_popups(
         else:
             i += 1
 
-    # No modo fullscreen_slow, agrupa sequencias rapidas de 2-3 notas (gap <= 1.85s) em Triptych/Diptych editorial!
+    # No modo fullscreen_slow, agrupa sequencias rapidas de 2-3 NOTAS (gap <= 1.85s) em Triptych/Diptych editorial!
+    # Perfumes (kind == 'perfume') ficam sempre em card lateral alternando direita/esquerda por 2.0s.
     if position_mode == "fullscreen_slow" and hits:
         cluster_gap = float(cfg.get("triptych_gap_sec", 1.85))
         grouped: list[dict[str, Any]] = []
+        perfume_idx = 0
         idx = 0
         while idx < len(hits):
+            if hits[idx].get("kind") == "perfume":
+                pf = dict(hits[idx])
+                pf["side"] = "right" if (perfume_idx % 2 == 0) else "left"
+                perfume_idx += 1
+                grouped.append(pf)
+                idx += 1
+                continue
+
             cluster = [hits[idx]]
             sc_cur = _scene_at(hits[idx]["start"])
             sc_end_cur = float((sc_cur or {}).get("end", duration))
             j = idx + 1
-            while j < len(hits) and len(cluster) < 3:
+            while j < len(hits) and len(cluster) < 3 and hits[j].get("kind") != "perfume":
                 gap = hits[j]["start"] - cluster[-1]["start"]
                 if gap <= cluster_gap and hits[j]["start"] < sc_end_cur - 0.35:
                     cluster.append(hits[j])

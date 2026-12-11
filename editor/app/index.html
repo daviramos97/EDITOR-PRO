@@ -670,6 +670,86 @@
     box-shadow: 0 4px 16px rgba(135, 8, 18, 0.30);
   }
 
+  /* ---- PHOTO PICKER MODAL ---- */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(6, 5, 6, 0.82);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-card {
+    width: 100%;
+    max-width: 600px;
+    max-height: 88vh;
+    overflow-y: auto;
+    background: linear-gradient(180deg, #1A1617 0%, #100E0F 100%);
+    border: 1px solid rgba(244, 237, 229, 0.18);
+    border-radius: 22px;
+    padding: 24px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.78);
+  }
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .modal-title { font-size: 16px; font-weight: 700; color: #FFFFFF; }
+  .modal-search-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .modal-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    min-height: 160px;
+  }
+  .pick-thumb {
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1.5px solid rgba(244, 237, 229, 0.14);
+    background: #0B0A0B;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.14s ease, border-color 0.14s ease;
+  }
+  .pick-thumb:hover {
+    transform: translateY(-2px);
+    border-color: var(--bordeaux-lit);
+    box-shadow: 0 8px 22px rgba(194, 41, 55, 0.35);
+  }
+  .pick-thumb img {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    display: block;
+  }
+  .pick-src {
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: rgba(11, 10, 11, 0.78);
+    color: var(--cream);
+  }
+  .modal-foot {
+    margin-top: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+
   /* ---- ERROR ---- */
   .error-box {
     margin-top: 16px;
@@ -874,6 +954,26 @@
     <div class="footer">100% local • 1080×1920 • 1,3× • -14 LUFS • Só baixa para o seu PC quando você clicar em Baixar</div>
   </div>
 
+  <!-- MODAL DE BUSCA VISUAL ONLINE -->
+  <div id="picker-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div id="picker-title" class="modal-title">Escolher foto online</div>
+        <button id="btn-close-picker" class="btn-text" type="button">Fechar</button>
+      </div>
+      <div class="modal-search-row">
+        <input id="picker-query" class="field-input" type="text" placeholder="Buscar foto (ex.: Dior Sauvage bottle, vetiver root...)" />
+        <button id="btn-run-search" class="btn-cover-dl" type="button" style="cursor:pointer;">Buscar</button>
+      </div>
+      <div id="picker-status" style="font-size:12.5px;color:var(--muted);margin-bottom:10px;"></div>
+      <div id="picker-grid" class="modal-grid"></div>
+      <div class="modal-foot">
+        <button id="btn-picker-local" class="btn-text" type="button">Ou subir arquivo do computador...</button>
+        <span style="font-size:11.5px;color:var(--slate);">Clique na foto para substituir</span>
+      </div>
+    </div>
+  </div>
+
 <script>
 const $ = (id) => document.getElementById(id);
 const views = {
@@ -887,8 +987,41 @@ const views = {
 let selectedFile = null;
 let selectedPreset = 'explicativo';
 let pollTimer = null;
+let lastJobState = 'idle';
+let audioCtx = null;
 let reviewRenderedKey = '';
 let currentIgText = '';
+
+function unlockAudio() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch {}
+}
+
+function playReadyChime(kind = 'done') {
+  try {
+    unlockAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const notes = kind === 'done' ? [523.25, 659.25, 783.99] : [523.25, 659.25];
+    notes.forEach((freq, idx) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.13);
+      gain.gain.setValueAtTime(0.0001, now + idx * 0.13);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.13 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.13 + 0.55);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + idx * 0.13);
+      osc.stop(now + idx * 0.13 + 0.6);
+    });
+  } catch {}
+}
 
 function showView(name) {
   Object.entries(views).forEach(([k, el]) => el.classList.toggle('hidden', k !== name));
@@ -1038,10 +1171,12 @@ async function checkStatus() {
         box.scrollTop = box.scrollHeight;
       }
     } else if (data.state === 'review') {
+      if (lastJobState === 'running') playReadyChime('review');
       stopPolling();
       showView('review');
       renderReviewScreen(data.storyboard_summary);
     } else if (data.state === 'done') {
+      if (lastJobState === 'running') playReadyChime('done');
       stopPolling();
       showView('done');
       const enc = encodeURIComponent(data.output_name);
@@ -1066,11 +1201,13 @@ async function checkStatus() {
       showView('error');
       $('err-detail').textContent = data.error || 'Erro desconhecido.';
     }
+    lastJobState = data.state || 'idle';
   } catch (err) {}
 }
 
 $('btn-start').addEventListener('click', () => {
   if (!selectedFile) return;
+  unlockAudio();
   $('upload-error').classList.add('hidden');
   reviewRenderedKey = '';
   showView('progress');
@@ -1211,9 +1348,9 @@ function renderLibGrid(elId, countId, items, emptyText) {
 
   grid.querySelectorAll('[data-replace-kind]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      $('lib-kind').value = btn.getAttribute('data-replace-kind');
-      $('lib-name').value = btn.getAttribute('data-replace-name');
-      $('lib-file').click();
+      const k = btn.getAttribute('data-replace-kind');
+      const nm = btn.getAttribute('data-replace-name');
+      openPhotoPicker(k, nm);
     });
   });
   grid.querySelectorAll('[data-del-file]').forEach((btn) => {
@@ -1272,6 +1409,73 @@ $('lib-file').addEventListener('change', (e) => {
 ['dragleave', 'drop'].forEach((ev) => libDrop.addEventListener(ev, (e) => { e.preventDefault(); libDrop.classList.remove('dragover'); }));
 libDrop.addEventListener('drop', (e) => {
   if (e.dataTransfer.files && e.dataTransfer.files[0]) uploadLibraryFile(e.dataTransfer.files[0]);
+});
+
+// ---- ONLINE PHOTO PICKER MODAL ----
+let pickerTarget = { kind: 'notas', name: '' };
+
+function openPhotoPicker(kind, name) {
+  pickerTarget = { kind, name };
+  $('picker-title').textContent = `Trocar foto: ${name}`;
+  $('picker-query').value = name;
+  $('picker-modal').classList.remove('hidden');
+  runPhotoSearch(name, kind);
+}
+
+function closePhotoPicker() {
+  $('picker-modal').classList.add('hidden');
+}
+
+async function runPhotoSearch(query, kind) {
+  $('picker-status').textContent = 'Buscando fotos reais em alta resolução...';
+  $('picker-grid').innerHTML = '';
+  try {
+    const res = await fetch(`/api/library/search?q=${encodeURIComponent(query)}&kind=${encodeURIComponent(kind)}`);
+    const data = await res.json();
+    const list = (data && data.results) || [];
+    if (!list.length) {
+      $('picker-status').textContent = 'Nenhuma foto encontrada com esse termo. Tente outro termo em inglês (ex.: "cedar wood", "Dior Sauvage bottle").';
+      return;
+    }
+    $('picker-status').textContent = `${list.length} opções encontradas — clique na preferida:`;
+    $('picker-grid').innerHTML = list.map((it) => `
+      <div class="pick-thumb" data-pick-url="${encodeURIComponent(it.url)}">
+        <img src="${it.thumb}" alt="${it.title}" loading="lazy" />
+        <span class="pick-src">${it.source}</span>
+      </div>
+    `).join('');
+    $('picker-grid').querySelectorAll('[data-pick-url]').forEach((card) => {
+      card.addEventListener('click', async () => {
+        const chosenUrl = decodeURIComponent(card.getAttribute('data-pick-url'));
+        $('picker-status').textContent = 'Baixando e salvando foto escolhida...';
+        const r2 = await fetch('/api/library/select-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: pickerTarget.kind, name: pickerTarget.name, url: chosenUrl }),
+        });
+        const d2 = await r2.json();
+        if (r2.ok && d2.ok) {
+          closePhotoPicker();
+          loadLibrary();
+        } else {
+          $('picker-status').textContent = d2.error || 'Falha ao salvar essa foto. Tente outra opção.';
+        }
+      });
+    });
+  } catch {
+    $('picker-status').textContent = 'Erro de conexão ao buscar fotos online.';
+  }
+}
+
+$('btn-close-picker').addEventListener('click', closePhotoPicker);
+$('picker-modal').addEventListener('click', (e) => { if (e.target === $('picker-modal')) closePhotoPicker(); });
+$('btn-run-search').addEventListener('click', () => runPhotoSearch($('picker-query').value.trim(), pickerTarget.kind));
+$('picker-query').addEventListener('keydown', (e) => { if (e.key === 'Enter') runPhotoSearch($('picker-query').value.trim(), pickerTarget.kind); });
+$('btn-picker-local').addEventListener('click', () => {
+  closePhotoPicker();
+  $('lib-kind').value = pickerTarget.kind;
+  $('lib-name').value = pickerTarget.name;
+  $('lib-file').click();
 });
 </script>
 </body>

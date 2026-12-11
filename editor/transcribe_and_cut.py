@@ -331,29 +331,31 @@ def compute_smart_cuts(raw_data: dict, wav_path: Path, style: dict, manual_drops
 
     # Filter out intervals completely outside spoken content or tiny orphaned hesitation blips
     # that have ZERO whisper words overlapping them (like a solo "é..." sigh between cedro and vetiver!)
+    # Tail Speech Protection: preserve farewell speech ("valeu!", "seguir o perfil") up to 2.2s after last_w_t!
     final_intervals = []
     for s0, s1 in clean_intervals:
-        if s1 < first_w_t - 0.25 or s0 > last_w_t + 0.35:
+        if s1 < first_w_t - 0.25 or s0 > last_w_t + 2.20:
             continue
-        # Check if any kept Whisper word overlaps this interval (with generous 0.45s margin for quiet words like "um mito")
+        is_tail_farewell = (s0 >= last_w_t - 0.15) and (s0 <= last_w_t + 2.20) and ((s1 - s0) >= 0.14)
+        # Check if any kept Whisper word overlaps this interval (with generous margin for quiet words)
         overlaps_word = any(
             not (w["end"] < s0 - 0.10 or w["start"] > s1 + 0.10)
             for w in kept_words_list
         )
-        # Keep interval if it overlaps a word OR sits tightly (< 0.8s) next to a spoken word (protects soft words like "um mito")
+        # Keep interval if it overlaps a word, is part of the farewell tail, OR sits tightly next to speech
         near_word = any(
             min(abs(w["end"] - s0), abs(s1 - w["start"])) <= 0.65
             for w in kept_words_list
         )
-        if overlaps_word or (near_word and (s1 - s0) >= 0.20):
+        if overlaps_word or is_tail_farewell or (near_word and (s1 - s0) >= 0.20):
             final_intervals.append((s0, s1))
         else:
             print(f"[Corte] Bloco isolado/hesitacao sem fala util removido: {s0:.2f}s -> {s1:.2f}s")
 
-    # Gentle extra breath at the very end so the final syllable & CTA buttons never clip
+    # Generous final breath (+0.75s raw ~= 0.58s at 1.3x) so "seguir o perfil" & "valeu!" NEVER clip!
     if final_intervals:
         s0_last, s1_last = final_intervals[-1]
-        final_intervals[-1] = (s0_last, round(min(raw_duration, s1_last + 0.28), 3))
+        final_intervals[-1] = (s0_last, round(min(raw_duration, s1_last + 0.75), 3))
 
     # 4. Build keep_segments and remap EVERY kept word accurately onto the cut timeline (accounting for playback speed)
     speed = max(0.5, min(2.0, float(style.get("canvas", {}).get("speed", 1.0))))

@@ -228,6 +228,27 @@ def _call_gemini_json(prompt: str, api_key: str, models: list[str]) -> tuple[dic
     return None, ""
 
 
+_SHORT_CONNECTORS = {
+    "DE", "DO", "DA", "DOS", "DAS", "EM", "NO", "NA", "NOS", "NAS",
+    "E", "OU", "A", "O", "AS", "OS", "COM", "SEM", "POR", "PRA", "PARA",
+}
+
+
+def _compact_highlight(text: str) -> str:
+    """Garante texto de destaque SEMPRE EM CAIXA ALTA com 1-2 palavras (max 3 se houver preposicao)."""
+    clean = re.sub(r"\s+", " ", (text or "").strip()).upper()
+    if not clean:
+        return ""
+    toks = clean.split()
+    if len(toks) <= 2:
+        return " ".join(toks)
+    # Permite 3 palavras se a 2a (ou 1a) for preposicao/conector curto (ex: "PODER DO CEDRO", "NÃO EXISTE FIXADOR")
+    if len(toks) >= 3 and (toks[1] in _SHORT_CONNECTORS or toks[0] in _SHORT_CONNECTORS):
+        return " ".join(toks[:3])
+    # Se houver preposicao na 3a posicao, evita cortar deixando preposicao pendurada
+    return " ".join(toks[:2])
+
+
 def _sanitize_ai_storyboard(parsed: dict, words: list, total_dur: float, style: dict) -> dict | None:
     """Validates and normalizes Gemini output so rendering is 100% crash-proof and continuous."""
     # 1) Apply safe Whisper typo corrections to words before building captions
@@ -283,6 +304,11 @@ def _sanitize_ai_storyboard(parsed: dict, words: list, total_dur: float, style: 
         if tpl == "myth_bust":
             clean_sc.setdefault("eyebrow", "")
             clean_sc.setdefault("subheadline", "")
+            if clean_sc.get("headline"):
+                clean_sc["headline"] = _compact_highlight(str(clean_sc["headline"]))
+        elif tpl in ("hook_impact", "generic_full_pill"):
+            if clean_sc.get("headline"):
+                clean_sc["headline"] = _compact_highlight(str(clean_sc["headline"]))
         if tpl == "cta_outro":
             clean_sc.setdefault("headline", "Curtiu esse conteúdo?")
             clean_sc.setdefault("like_text", "Curtir")
@@ -331,7 +357,7 @@ def _sanitize_ai_storyboard(parsed: dict, words: list, total_dur: float, style: 
         callouts.append({
             "start": round(st, 3),
             "end": round(en, 3),
-            "text": txt,
+            "text": _compact_highlight(txt),
             "y_split": int(co.get("y_split", 1410)),
             "y_full": int(co.get("y_full", 1035)),
             "size": int(co.get("size", 76)),
@@ -406,6 +432,7 @@ TRANSCRIÇÃO COM TIMESTAMPS EXATOS:
 
 ESTÉTICA OFICIAL (REGRAS INEGOCIÁVEIS):
 - Simplicidade e objetividade de designer: MENOS texto, fontes limpas, ZERO cabeçalhos redundantes (deixe "eyebrow": "" nos slides gráficos e cards minimalistas).
+- TEXTOS EM DESTAQUE (hook_impact, myth_bust, generic_full_pill, callouts): SEMPRE EM CAIXA ALTA e ULTRAOBJETIVOS com 1 a 2 palavras (no máximo 3 palavras SOMENTE se houver preposição curta como DE/DO/DA/EM). Exemplos certos: "FIXADOR MÁGICO", "SEM MITOS", "PODER DO CEDRO". NUNCA escreva frases longas como "gotinha mágica de fixação".
 - Deixe respiros com "template": "none" (1.5s–3.5s) em momentos de transição para o vídeo não ficar entupido de cards.
 - Alterne com equilíbrio entre cenas "full" (~55-65%) e "split" (~35-45% nos comparativos/listas/conceitos visuais).
 - NUNCA invente conteúdo de outro nicho — extraia 100% do que a pessoa REALMENTE falou.

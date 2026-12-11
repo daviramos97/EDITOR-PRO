@@ -951,8 +951,9 @@ function renderCallouts(t, mode) {
       text-align:center; opacity:${op.toFixed(3)};
     ">
       <div style="
-        font-family:'Inter',sans-serif; font-size:${sizePx}px; font-weight:700;
-        letter-spacing:-0.025em; line-height:1.08; color:#FFFFFF;
+        font-family:'Inter',sans-serif; font-size:${sizePx}px; font-weight:800;
+        letter-spacing:0.01em; line-height:1.08; color:#FFFFFF;
+        text-transform:uppercase;
         text-shadow: 0 6px 28px rgba(0,0,0,0.92), 0 2px 8px rgba(0,0,0,0.98);
       ">${escHtml(active.text || '')}</div>
     </div>
@@ -1016,7 +1017,7 @@ function renderGenericFullPill(sc, localT, fullEl) {
         opacity:${easeOutCubic(localT / 0.18).toFixed(3)};
       ">
         ${sc.eyebrow ? `<div style="font-family:'Inter',sans-serif; font-size:19px; font-weight:700; letter-spacing:0.12em; color:#C22937; text-transform:uppercase; margin-bottom:8px;">${escHtml(sc.eyebrow)}</div>` : ''}
-        <div style="font-family:'Inter',sans-serif; font-size:52px; font-weight:700; letter-spacing:-0.025em; color:#FFFFFF;">
+        <div style="font-family:'Inter',sans-serif; font-size:52px; font-weight:800; letter-spacing:0.01em; text-transform:uppercase; color:#FFFFFF;">
           ${escHtml(headTxt)}${showCaret ? `<span style="display:inline-block;width:4px;height:44px;background:#C22937;margin-left:6px;vertical-align:-5px;border-radius:2px;"></span>` : ''}
           ${(!useTyping && sc.accent_word) ? ` <span class="serif-italic" style="font-size:62px; font-weight:400; color:#F4EDE5;">${escHtml(sc.accent_word)}</span>` : ''}
         </div>
@@ -1214,8 +1215,8 @@ function renderVisualPopups(t, mode) {
       </div>
       ${cat ? `<div style="font-family:'Inter',sans-serif; font-size:15px; font-weight:700; letter-spacing:0.13em; text-transform:uppercase; color:#C22937; margin-bottom:4px;">${escHtml(cat)}</div>` : ''}
       <div style="
-        font-family:'Inter',sans-serif; font-size:26px; font-weight:800;
-        letter-spacing:0.02em; text-transform:uppercase; line-height:1.1;
+        font-family:'Inter',sans-serif; font-size:${active.kind === 'perfume' ? 20 : 24}px; font-weight:800;
+        letter-spacing:0.04em; text-transform:uppercase; line-height:1.12;
         color:#F4EDE5;
       ">${escHtml(label)}</div>
     </div>

@@ -618,6 +618,58 @@ def delete_library_image(kind: str, filename: str):
     return jsonify({"ok": True})
 
 
+@app.route("/api/library/search")
+def search_library_online():
+    q = (request.args.get("q") or "").strip()
+    kind = (request.args.get("kind") or "notas").strip().lower()
+    if not q:
+        return jsonify({"ok": False, "error": "Informe um termo de busca."}), 400
+    if str(EDITOR_DIR) not in sys.path:
+        sys.path.insert(0, str(EDITOR_DIR))
+    from asset_resolver import search_online_images
+
+    query = f"{q} perfume bottle" if (kind == "perfumes" and "perfume" not in q.lower() and "bottle" not in q.lower()) else q
+    items = search_online_images(query, limit=8)
+    return jsonify({"ok": True, "query": query, "results": items})
+
+
+@app.route("/api/library/select-url", methods=["POST"])
+def select_library_url():
+    payload = request.get_json(silent=True) or {}
+    kind = (payload.get("kind") or "notas").strip().lower()
+    name = (payload.get("name") or "").strip()
+    img_url = (payload.get("url") or "").strip()
+    if kind not in ("notas", "perfumes") or not name or not img_url.startswith(("http://", "https://")):
+        return jsonify({"ok": False, "error": "Parâmetros inválidos para salvar imagem."}), 400
+
+    slug = _slugify(name)
+    if not slug:
+        return jsonify({"ok": False, "error": "Nome inválido."}), 400
+
+    folder = _library_folder(kind)
+    for old_ext in ALLOWED_IMG_EXTS:
+        old_p = folder / f"{slug}{old_ext}"
+        if old_p.exists():
+            try:
+                old_p.unlink()
+            except Exception:
+                pass
+
+    dest = folder / f"{slug}.jpg"
+    if str(EDITOR_DIR) not in sys.path:
+        sys.path.insert(0, str(EDITOR_DIR))
+    from asset_resolver import download_and_save_url
+
+    try:
+        ok = download_and_save_url(img_url, dest, portrait=(kind == "notas"))
+        if not ok:
+            return jsonify({"ok": False, "error": "Não foi possível processar essa imagem. Tente outra opção."}), 400
+    except Exception as exc:
+        return jsonify({"ok": False, "error": f"Falha ao baixar imagem: {exc}"}), 500
+
+    return jsonify({"ok": True, "kind": kind, "slug": slug, "filename": dest.name})
+
+
 @app.route("/reset", methods=["POST"])
 def reset():
     with _job_lock:
