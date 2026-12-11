@@ -152,7 +152,20 @@ def render_and_composite(
     }
 
     template_url = template_path.resolve().as_uri()
-    sb_str = json.dumps(storyboard, ensure_ascii=False)
+
+    # Converte caminhos locais de visual_popups para URIs file:/// acessiveis pelo Chrome Headless
+    sb_render = dict(storyboard)
+    if storyboard.get("visual_popups"):
+        resolved_popups = []
+        for pop in storyboard["visual_popups"]:
+            item = dict(pop)
+            img_p = item.get("image_path")
+            if img_p and Path(img_p).is_file():
+                item["image_url"] = Path(img_p).resolve().as_uri()
+                resolved_popups.append(item)
+        sb_render["visual_popups"] = resolved_popups
+
+    sb_str = json.dumps(sb_render, ensure_ascii=False)
     brand_str = json.dumps(brand_urls, ensure_ascii=False)
 
     workers = max(1, min(workers, total_frames // 30 + 1))

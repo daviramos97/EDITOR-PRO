@@ -242,6 +242,7 @@
   <div id="top-canvas"></div>
   <div id="full-canvas"></div>
   <div id="callout-layer" style="position:absolute;inset:0;z-index:25;pointer-events:none;"></div>
+  <div id="popup-layer" style="position:absolute;inset:0;z-index:26;pointer-events:none;"></div>
   <div id="captions-wrap" class="pos-full"></div>
 </div>
 
@@ -1025,6 +1026,79 @@ function renderGenericFullPill(sc, localT, fullEl) {
   return (localT < 0.36 || typingAnim) ? `gfp:${Math.round(localT * 24)}` : `gfp:S:${showCaret ? 1 : 0}`;
 }
 
+function renderVisualPopups(t, mode) {
+  const layer = document.getElementById('popup-layer');
+  const list = (window.__DATA__ && window.__DATA__.visual_popups) || [];
+  let active = null;
+  let activeIdx = -1;
+  for (let i = 0; i < list.length; i++) {
+    const p = list[i];
+    if (t >= p.start && t <= p.end && p.image_url) {
+      active = p;
+      activeIdx = i;
+      break;
+    }
+  }
+  if (!active) {
+    layer.innerHTML = '';
+    return 'vp:none';
+  }
+
+  const dur = Math.max(0.45, active.end - active.start);
+  const lt = t - active.start;
+  const inP = easeOutBack(lt / 0.28);
+  const fadeIn = easeOutCubic(lt / 0.18);
+  const outStart = Math.max(0.26, dur - 0.22);
+  const fadeOut = lt > outStart ? 1 - easeOutCubic((lt - outStart) / 0.22) : 1.0;
+  const op = clamp01(fadeIn * fadeOut);
+  const scale = 0.84 + 0.16 * inP - (1 - fadeOut) * 0.06;
+  const dy = (1 - fadeIn) * 20 - (1 - fadeOut) * 14;
+
+  const side = active.side || 'right';
+  const topPx = mode === 'split' ? 785 : 220;
+  let posStyle = `top:${topPx}px; right:46px;`;
+  if (side === 'left') posStyle = `top:${topPx}px; left:46px;`;
+  else if (side === 'center') posStyle = `top:${mode === 'split' ? 1180 : 1020}px; left:50%; margin-left:-142px;`;
+
+  const cat = active.category || '';
+  const label = active.label || '';
+
+  layer.innerHTML = `
+    <div style="
+      position:absolute; ${posStyle}
+      width:284px;
+      padding:14px 14px 16px 14px;
+      border-radius:24px;
+      background:linear-gradient(180deg, rgba(22, 18, 19, 0.90) 0%, rgba(11, 10, 11, 0.94) 100%);
+      border:1.5px solid rgba(244, 237, 229, 0.22);
+      box-shadow: 0 22px 52px rgba(0,0,0,0.72), 0 0 24px rgba(135, 8, 18, 0.26), inset 0 1px 0 rgba(244,237,229,0.14);
+      transform: translateY(${dy.toFixed(1)}px) scale(${scale.toFixed(4)});
+      opacity: ${op.toFixed(3)};
+      text-align:center;
+    ">
+      <div style="
+        width:254px; height:254px;
+        border-radius:16px;
+        overflow:hidden;
+        background:#161314;
+        border:1px solid rgba(244, 237, 229, 0.14);
+        margin:0 auto 12px auto;
+      ">
+        <img src="${active.image_url}" style="width:100%; height:100%; object-fit:cover; display:block;" />
+      </div>
+      ${cat ? `<div style="font-family:'Inter',sans-serif; font-size:15px; font-weight:700; letter-spacing:0.13em; text-transform:uppercase; color:#C22937; margin-bottom:4px;">${escHtml(cat)}</div>` : ''}
+      <div style="
+        font-family:'Inter',sans-serif; font-size:26px; font-weight:800;
+        letter-spacing:0.02em; text-transform:uppercase; line-height:1.1;
+        color:#F4EDE5;
+      ">${escHtml(label)}</div>
+    </div>
+  `;
+
+  const inAnim = lt < 0.32 || lt > outStart - 0.04;
+  return inAnim ? `vp${activeIdx}:${Math.round(lt * 24)}` : `vp${activeIdx}:S`;
+}
+
 // ---------- MASTER FRAME CONTROLLER (returns stateKey for smart caching!) ----------
 
 window.initStoryboard = function(data, brand) {
@@ -1080,8 +1154,9 @@ window.renderFrame = function(t) {
   else if (tpl === 'generic_full_pill') sceneKey = renderGenericFullPill(activeScene, localT, fullEl);
 
   const coKey = renderCallouts(t, mode);
+  const popKey = renderVisualPopups(t, mode);
   const capKey = getCaptionKeyAndRender(t, mode);
-  return `s${sceneIdx}:${mode}:${sceneKey}|${coKey}|${capKey}`;
+  return `s${sceneIdx}:${mode}:${sceneKey}|${coKey}|${popKey}|${capKey}`;
 };
 </script>
 </body>

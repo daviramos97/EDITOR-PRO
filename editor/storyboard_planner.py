@@ -16,6 +16,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from asset_resolver import detect_and_resolve_popups
+
 
 GEMINI_KEY_PATH = Path(r"C:\Users\davir\EditorPRO_Engine\gemini_key.json")
 DEFAULT_GEMINI_MODELS = [
@@ -646,6 +648,23 @@ def load_or_create_storyboard(cut_data: dict, style: dict, work_dir: Path) -> di
     if not sb:
         print("[Storyboard] Gerando storyboard local baseado na Folha de Estilo...")
         sb = generate_auto_storyboard(cut_data, style)
+
+    # 3) Pop-ups visuais automaticos de elementos da perfumaria (Biblioteca Visual)
+    pop_cfg = style.get("visual_popups", {})
+    if pop_cfg.get("enabled", True) and "visual_popups" not in sb:
+        popups = detect_and_resolve_popups(
+            words=cut_data.get("words", []),
+            scenes=sb.get("scenes", []),
+            style=style,
+            duration=float(sb.get("duration", cut_data.get("cut_duration", 0.0))),
+        )
+        sb["visual_popups"] = popups
+        sfx_name = pop_cfg.get("sfx", "pop")
+        sfx_gain = float(pop_cfg.get("sfx_gain", 0.45))
+        if sfx_name in VALID_SFX and popups:
+            sb.setdefault("sfx", [])
+            for p in popups:
+                sb["sfx"].append({"time": round(p["start"] + 0.02, 3), "name": sfx_name, "gain": sfx_gain})
 
     out_path.write_text(json.dumps(sb, ensure_ascii=False, indent=2), encoding="utf-8")
     return sb

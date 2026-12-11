@@ -29,6 +29,7 @@ O vídeo pronto para subir no Instagram aparece automaticamente em **`Vídeo pro
   - Fechamento CTA minimalista com **Torre Eiffel branca** e botões independentes **`Curtir`** e **`Seguir`** acendendo com som (`btn_glow`) no instante exato em que cada palavra é falada.
 - **Legendas Sofisticadas (`Inter`)**: sem pular/saltar — a palavra falada acende suavemente com borda bordô (`#C22937`) na zona segura do Instagram.
 - **Áudio de Estúdio (`-14 LUFS`)**: limpeza de ruído, EQ vocal, compressão, trilha ambiente discreta e biblioteca de SFX em `editor/assets/sfx/`.
+- **Biblioteca Visual de Perfumaria (`Biblioteca Visual/`)**: sempre que você cita uma nota olfativa (ex.: *cedro*, *vetiver*, *couro*, *bergamota*, *baunilha*, etc.) ou um perfume presente em `Biblioteca Visual/perfumes/`, um pop-up elegante com foto + legenda aparece automaticamente no canto superior (alternando esquerda/direita). Na primeira vez que uma nota é citada, a foto é baixada automaticamente em alta resolução e salva em `Biblioteca Visual/notas/` para reuso instantâneo e offline. Você pode substituir qualquer foto manualmente a qualquer momento.
 
 ## Estrutura do Projeto
 - `EDITAR.bat` — atalho de um clique para processar novos vídeos em `Vídeo bruto/`.

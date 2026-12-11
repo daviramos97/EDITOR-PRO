@@ -66,6 +66,14 @@
     "subcut_interval_sec": 2.2,
     "face_anchor_y": 0.24
   },
+  "visual_popups": {
+    "enabled": true,
+    "duration_sec": 1.9,
+    "min_gap_same_item_sec": 8.0,
+    "position": "side_alternating",
+    "sfx": "pop",
+    "sfx_gain": 0.45
+  },
   "virtual_background": {
     "enabled": false,
     "image": "assets/cenarios/opcao3_estudio_noturno.jpg",
