@@ -2,9 +2,11 @@
 
 Runs on http://127.0.0.1:8765 and orchestrates editor/pipeline.py as an
 isolated subprocess without altering any engine logic.
+Supports optional pre-render storyboard review, context hint, and Instagram copy.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -23,6 +25,7 @@ EDITOR_DIR = APP_DIR.parent
 ROOT_DIR = EDITOR_DIR.parent
 RAW_DIR = ROOT_DIR / "Vídeo bruto"
 OUT_DIR = Path(r"C:\Users\davir\EditorPRO_Engine\staging")
+WORK_ROOT = Path(r"C:\Users\davir\EditorPRO_Engine\work")
 BRAND_DIR = EDITOR_DIR / "assets" / "brand"
 PIPELINE_PY = EDITOR_DIR / "pipeline.py"
 
@@ -33,17 +36,37 @@ PORT = int(os.environ.get("EDITOR_PRO_PORT", "8765"))
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024  # 4 GB
 
+TEMPLATE_LABELS = {
+    "hook_impact": "Gancho inicial",
+    "brand_badge": "Selo da marca",
+    "myth_bust": "Mito / Desconstrução",
+    "science_vapor": "Gráfico: Pressão de Vapor",
+    "comparison_bars": "Gráfico: Comparação",
+    "notes_showcase": "Gráfico: Lista de Notas",
+    "checklist_reveal": "Gráfico: Checklist",
+    "quote_debunk": "Citação + Corte",
+    "generic_split_card": "Slide Explicativo",
+    "generic_full_pill": "Destaque em Tela Cheia",
+    "cta_outro": "Fechamento CTA",
+    "none": "Rosto + Zooms Reels",
+}
+
 _job_lock = threading.Lock()
 _job: dict[str, Any] = {
-    "state": "idle",  # idle | running | done | error
+    "state": "idle",  # idle | running | review | done | error
     "stage": "",
     "percent": 0,
     "input_name": "",
+    "input_path": "",
+    "work_dir": "",
+    "context_hint": "",
     "output_name": "",
     "started_at": 0.0,
     "finished_at": 0.0,
     "error": "",
     "log_tail": deque(maxlen=60),
+    "storyboard_summary": None,
+    "instagram_copy": None,
 }
 
 
@@ -52,51 +75,6 @@ def sanitize_filename(name: str) -> str:
     base = Path(name).name.strip()
     base = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", base)
     return base or "video.mp4"
-
-
-def unique_destination(directory: Path, filename: str) -> Path:
-    """Never overwrite an existing file in Vídeo bruto/; append _2, _3, ..."""
-    directory.mkdir(parents=True, exist_ok=True)
-    clean = sanitize_filename(filename)
-    candidate = directory / clean
-    if not candidate.exists():
-        return candidate
-    stem = candidate.stem
-    suffix = candidate.suffix
-    idx = 2
-    while True:
-        alt = directory / f"{stem}_{idx}{suffix}"
-        if not alt.exists():
-            return alt
-        idx += 1
-
-
-def _parse_progress(line: str, current_pct: int, current_stage: str) -> tuple[int, str]:
-    """Map pipeline.py stdout lines to friendly Portuguese stage labels and %."""
-    low = line.lower()
-
-    if "[1/5]" in line or "transcri" in low:
-        return max(current_pct, 10), "Transcrevendo áudio e removendo pausas..."
-    if "speech regions" in low or "palavras transcritas" in low:
-        return max(current_pct, 20), "Analisando ritmo de fala e retakes..."
-    if "[2/5]" in line or "storyboard" in low or "diretor" in low:
-        return max(current_pct, 28), "Planejando cenas e zooms dinâmicos..."
-    if "[3/5]" in line or "video_cutter" in low or "cortando vídeo" in low or "montando vídeo base" in low:
-        return max(current_pct, 40), "Aplicando cortes secos e zooms estilo Reels..."
-    if "[4/5]" in line or "renderizando gráficos" in low or "render_motion" in low:
-        return max(current_pct, 52), "Renderizando gráficos, slides e legendas..."
-    if "progresso:" in low or "frames" in low:
-        m = re.search(r"(\d{1,3})\s*%", line)
-        if m:
-            render_pct = min(100, max(0, int(m.group(1))))
-            mapped = 54 + int(render_pct * 0.34)  # 54% -> 88%
-            return max(current_pct, mapped), f"Renderizando vídeo ({render_pct}%)..."
-    if "[5/5]" in line or "mixando" in low or "audio_mixer" in low or "lufs" in low:
-        return max(current_pct, 92), "Finalizando áudio (-14 LUFS) e exportando..."
-    if "vídeo pronto" in low or "concluído" in low or "pipeline concluído" in low:
-        return max(current_pct, 98), "Concluindo arquivo final..."
-
-    return current_pct, current_stage
 
 
 def _cleanup_staging() -> None:
@@ -110,11 +88,106 @@ def _cleanup_staging() -> None:
             pass
 
 
-def _run_pipeline_worker(input_path: Path, expected_output: Path) -> None:
+def _build_storyboard_summary(work_dir: Path) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    sb_path = work_dir / "storyboard.json"
+    if not sb_path.is_file():
+        return None, None
+    try:
+        sb = json.loads(sb_path.read_text(encoding="utf-8"))
+    except Exception:
+        return None, None
+
+    scenes_out = []
+    for idx, sc in enumerate(sb.get("scenes") or []):
+        tpl = str(sc.get("template") or "none")
+        headline = str(sc.get("headline") or sc.get("title") or sc.get("title_prefix") or sc.get("quote") or "").strip()
+        sub = str(sc.get("subheadline") or sc.get("subtitle") or sc.get("description") or "").strip()
+        editable = tpl in ("hook_impact", "myth_bust", "generic_full_pill", "generic_split_card", "cta_outro")
+        scenes_out.append({
+            "index": idx,
+            "start": round(float(sc.get("start", 0.0)), 1),
+            "end": round(float(sc.get("end", 0.0)), 1),
+            "mode": sc.get("mode", "full"),
+            "template": tpl,
+            "type_label": TEMPLATE_LABELS.get(tpl, tpl),
+            "headline": headline,
+            "subheadline": sub,
+            "editable": editable,
+        })
+
+    popups_out = []
+    for p in sb.get("visual_popups") or []:
+        popups_out.append({
+            "start": round(float(p.get("start", 0.0)), 1),
+            "end": round(float(p.get("end", 0.0)), 1),
+            "label": str(p.get("label") or ""),
+            "display_mode": str(p.get("display_mode") or "fullscreen_slow"),
+        })
+
+    ig_copy = sb.get("instagram_copy") if isinstance(sb.get("instagram_copy"), dict) else None
+    summary = {
+        "duration": round(float(sb.get("duration", 0.0)), 1),
+        "scenes": scenes_out,
+        "visual_popups": popups_out,
+    }
+    return summary, ig_copy
+
+
+def _parse_progress(line: str, current_pct: int, current_stage: str, plan_only: bool = False) -> tuple[int, str]:
+    low = line.lower()
+
+    if plan_only:
+        if "whisper" in low or "transcri" in low:
+            return max(current_pct, 25), "Transcrevendo áudio com glossário de perfumaria..."
+        if "consultando diretor" in low or "planejando roteiro" in low:
+            return max(current_pct, 55), "Diretor de IA montando roteiro e legenda..."
+        if "diretor" in low and "respondeu" in low:
+            return max(current_pct, 82), "Sincronizando fotos B-Roll e Triptychs..."
+        if "bibliotecavisual" in low:
+            return max(current_pct, 90), "Preparando imagens editoriais da perfumaria..."
+        if "plano pronto" in low:
+            return 98, "Roteiro pronto para sua revisão!"
+        return current_pct, current_stage
+
+    if "[1/5]" in line or "transcri" in low:
+        return max(current_pct, 10), "Transcrevendo áudio com glossário de perfumaria..."
+    if "consultando diretor" in low or "storyboard" in low or "diretor" in low:
+        return max(current_pct, 25), "Diretor de IA planejando cenas e gráficos..."
+    if "bibliotecavisual" in low:
+        return max(current_pct, 34), "Preparando fotos editoriais em alta resolução..."
+    if "videocutter" in low or "cortando" in low or "enquadramento" in low:
+        return max(current_pct, 44), "Aplicando cortes secos e zooms estilo Reels..."
+    if "motionrenderer" in low or "renderizando" in low:
+        return max(current_pct, 56), "Renderizando gráficos, Triptychs e legendas..."
+    if "bloco concluido" in low:
+        return min(88, max(current_pct + 5, 62)), "Renderizando blocos de vídeo em paralelo..."
+    if "audiomixer" in low or "lufs" in low or "finalizando mp4" in low:
+        return max(current_pct, 92), "Finalizando áudio (-14 LUFS) e exportando..."
+    if "concluido em" in low or "video pronto" in low:
+        return max(current_pct, 98), "Concluindo arquivo final..."
+
+    return current_pct, current_stage
+
+
+def _run_pipeline_worker(
+    input_path: Path,
+    expected_output: Path,
+    work_dir: Path,
+    context_hint: str = "",
+    plan_only: bool = False,
+    render_only: bool = False,
+) -> None:
     cmd = [
         sys.executable, "-u", str(PIPELINE_PY),
         str(input_path), "--force", "--output-dir", str(OUT_DIR),
     ]
+    if context_hint.strip():
+        cmd.extend(["--context", context_hint.strip()])
+    if plan_only:
+        cmd.append("--plan-only")
+    elif render_only:
+        cmd.append("--render-only")
+
     env = os.environ.copy()
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUNBUFFERED"] = "1"
@@ -137,26 +210,40 @@ def _run_pipeline_worker(input_path: Path, expected_output: Path) -> None:
                 continue
             with _job_lock:
                 _job["log_tail"].append(line)
-                pct, stage = _parse_progress(line, _job["percent"], _job["stage"])
+                pct, stage = _parse_progress(line, _job["percent"], _job["stage"], plan_only=plan_only)
                 _job["percent"] = pct
                 _job["stage"] = stage
 
         ret = proc.wait()
+        summary, ig_copy = _build_storyboard_summary(work_dir)
         with _job_lock:
             _job["finished_at"] = time.time()
-            if ret == 0 and expected_output.exists():
-                _job["state"] = "done"
-                _job["percent"] = 100
-                _job["stage"] = "Vídeo pronto!"
-                _job["output_name"] = expected_output.name
-                _job["error"] = ""
+            _job["storyboard_summary"] = summary
+            _job["instagram_copy"] = ig_copy
+            if plan_only:
+                if ret == 0 and summary is not None:
+                    _job["state"] = "review"
+                    _job["percent"] = 100
+                    _job["stage"] = "Roteiro pronto para revisão"
+                    _job["error"] = ""
+                else:
+                    _job["state"] = "error"
+                    tail = "\n".join(list(_job["log_tail"])[-8:])
+                    _job["error"] = f"Falha ao planejar roteiro (código {ret}).\n{tail}"
             else:
-                _job["state"] = "error"
-                tail = "\n".join(list(_job["log_tail"])[-8:])
-                _job["error"] = (
-                    f"O motor encerrou com código {ret}.\n"
-                    f"{tail if tail else 'Verifique o vídeo de entrada e tente novamente.'}"
-                )
+                if ret == 0 and expected_output.exists():
+                    _job["state"] = "done"
+                    _job["percent"] = 100
+                    _job["stage"] = "Vídeo pronto!"
+                    _job["output_name"] = expected_output.name
+                    _job["error"] = ""
+                else:
+                    _job["state"] = "error"
+                    tail = "\n".join(list(_job["log_tail"])[-8:])
+                    _job["error"] = (
+                        f"O motor encerrou com código {ret}.\n"
+                        f"{tail if tail else 'Verifique o vídeo de entrada e tente novamente.'}"
+                    )
     except Exception as exc:
         with _job_lock:
             _job["finished_at"] = time.time()
@@ -194,9 +281,12 @@ def status():
                 "percent": _job["percent"],
                 "input_name": _job["input_name"],
                 "output_name": _job["output_name"],
+                "context_hint": _job["context_hint"],
                 "elapsed_sec": round(elapsed, 1),
                 "error": _job["error"],
                 "log_tail": list(_job["log_tail"]),
+                "storyboard_summary": _job["storyboard_summary"],
+                "instagram_copy": _job["instagram_copy"],
             }
         )
 
@@ -221,6 +311,9 @@ def upload():
             ),
             400,
         )
+
+    context_hint = (request.form.get("context") or "").strip()[:240]
+    review_mode = (request.form.get("review_mode") or "1").strip() != "0"
 
     with _job_lock:
         if _job["state"] == "running":
@@ -247,16 +340,22 @@ def upload():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     _cleanup_staging()
     expected_out = OUT_DIR / f"{dest_path.stem}_PRONTO.mp4"
+    work_dir = WORK_ROOT / dest_path.stem
 
     with _job_lock:
         _job["state"] = "running"
-        _job["stage"] = "Iniciando motor de edição..."
-        _job["percent"] = 5
+        _job["stage"] = "Planejando roteiro com IA..." if review_mode else "Iniciando motor de edição..."
+        _job["percent"] = 8
         _job["input_name"] = dest_path.name
+        _job["input_path"] = str(dest_path)
+        _job["work_dir"] = str(work_dir)
+        _job["context_hint"] = context_hint
         _job["output_name"] = expected_out.name
         _job["started_at"] = time.time()
         _job["finished_at"] = 0.0
         _job["error"] = ""
+        _job["storyboard_summary"] = None
+        _job["instagram_copy"] = None
         _job["log_tail"] = deque(maxlen=60)
         if reused_existing:
             _job["log_tail"].append(f"Reutilizando bruto existente: Vídeo bruto/{dest_path.name} (sem cópia)")
@@ -265,7 +364,7 @@ def upload():
 
     worker = threading.Thread(
         target=_run_pipeline_worker,
-        args=(dest_path, expected_out),
+        args=(dest_path, expected_out, work_dir, context_hint, review_mode, False),
         daemon=True,
     )
     worker.start()
@@ -275,8 +374,87 @@ def upload():
             "ok": True,
             "input_name": dest_path.name,
             "output_name": expected_out.name,
+            "review_mode": review_mode,
         }
     )
+
+
+@app.route("/render", methods=["POST"])
+def start_render():
+    """Aprova o roteiro (com eventuais edições de título) e inicia apenas a renderização."""
+    payload = request.get_json(silent=True) or {}
+    edits = payload.get("edits") or []
+
+    with _job_lock:
+        if _job["state"] != "review":
+            return jsonify({"ok": False, "error": "Nenhum roteiro aguardando revisão."}), 409
+        input_path = Path(_job["input_path"])
+        work_dir = Path(_job["work_dir"])
+        expected_out = OUT_DIR / _job["output_name"]
+        context_hint = _job["context_hint"]
+
+    sb_path = work_dir / "storyboard.json"
+    if not sb_path.is_file():
+        return jsonify({"ok": False, "error": "Arquivo storyboard.json não encontrado."}), 404
+
+    if edits:
+        try:
+            sb = json.loads(sb_path.read_text(encoding="utf-8"))
+            scenes = sb.get("scenes") or []
+            for ed in edits:
+                idx = ed.get("index")
+                if isinstance(idx, int) and 0 <= idx < len(scenes):
+                    if "headline" in ed:
+                        scenes[idx]["headline"] = str(ed["headline"]).strip()
+                    if "subheadline" in ed and "subheadline" in scenes[idx]:
+                        scenes[idx]["subheadline"] = str(ed["subheadline"]).strip()
+            sb_path.write_text(json.dumps(sb, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception as exc:
+            return jsonify({"ok": False, "error": f"Falha ao salvar edições do roteiro: {exc}"}), 500
+
+    with _job_lock:
+        _job["state"] = "running"
+        _job["stage"] = "Renderizando vídeo aprovado..."
+        _job["percent"] = 38
+        _job["started_at"] = time.time()
+        _job["finished_at"] = 0.0
+        _job["error"] = ""
+        _job["log_tail"].append("Roteiro aprovado — iniciando renderização final...")
+
+    worker = threading.Thread(
+        target=_run_pipeline_worker,
+        args=(input_path, expected_out, work_dir, context_hint, False, True),
+        daemon=True,
+    )
+    worker.start()
+    return jsonify({"ok": True})
+
+
+@app.route("/replan", methods=["POST"])
+def replan_storyboard():
+    """Regera apenas o roteiro da IA reaproveitando a transcrição em cache (~20s)."""
+    with _job_lock:
+        if _job["state"] != "review":
+            return jsonify({"ok": False, "error": "Nenhum roteiro em revisão."}), 409
+        input_path = Path(_job["input_path"])
+        work_dir = Path(_job["work_dir"])
+        expected_out = OUT_DIR / _job["output_name"]
+        context_hint = _job["context_hint"]
+        _job["state"] = "running"
+        _job["stage"] = "Gerando um novo roteiro com o Diretor de IA..."
+        _job["percent"] = 35
+        _job["started_at"] = time.time()
+        _job["finished_at"] = 0.0
+        _job["error"] = ""
+        _job["log_tail"].append("Regerando storyboard com Gemini (reaproveitando áudio transcrito)...")
+
+    worker = threading.Thread(
+        target=_run_pipeline_worker,
+        args=(input_path, expected_out, work_dir, context_hint, True, False),
+        daemon=True,
+    )
+    worker.start()
+    return jsonify({"ok": True})
 
 
 def _safe_output_path(filename: str) -> Path:
@@ -314,10 +492,15 @@ def reset():
         _job["stage"] = ""
         _job["percent"] = 0
         _job["input_name"] = ""
+        _job["input_path"] = ""
+        _job["work_dir"] = ""
+        _job["context_hint"] = ""
         _job["output_name"] = ""
         _job["started_at"] = 0.0
         _job["finished_at"] = 0.0
         _job["error"] = ""
+        _job["storyboard_summary"] = None
+        _job["instagram_copy"] = None
         _job["log_tail"] = deque(maxlen=60)
     return jsonify({"ok": True})
 

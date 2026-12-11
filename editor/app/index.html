@@ -34,17 +34,17 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 36px 20px;
+    padding: 32px 20px;
     -webkit-font-smoothing: antialiased;
   }
 
   .shell {
     width: 100%;
-    max-width: 560px;
+    max-width: 600px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 24px;
+    gap: 22px;
   }
 
   .header {
@@ -52,10 +52,10 @@
     flex-direction: column;
     align-items: center;
     text-align: center;
-    gap: 10px;
+    gap: 8px;
   }
   .brand-tower {
-    height: 54px;
+    height: 52px;
     width: auto;
     filter: brightness(0) invert(1) drop-shadow(0 4px 16px rgba(244, 237, 229, 0.22));
     opacity: 0.95;
@@ -84,7 +84,7 @@
     background: linear-gradient(180deg, rgba(24, 20, 21, 0.94) 0%, rgba(15, 13, 14, 0.96) 100%);
     border: 1px solid var(--border);
     border-radius: 24px;
-    padding: 32px;
+    padding: 30px;
     box-shadow:
       0 28px 70px rgba(0, 0, 0, 0.62),
       inset 0 1px 0 rgba(244, 237, 229, 0.08);
@@ -96,7 +96,7 @@
   .dropzone {
     border: 1.5px dashed rgba(244, 237, 229, 0.22);
     border-radius: 18px;
-    padding: 44px 24px;
+    padding: 40px 24px;
     text-align: center;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -108,15 +108,15 @@
     box-shadow: 0 0 28px rgba(135, 8, 18, 0.25);
   }
   .drop-icon {
-    width: 56px;
-    height: 56px;
+    width: 54px;
+    height: 54px;
     border-radius: 16px;
     background: rgba(135, 8, 18, 0.22);
     border: 1px solid rgba(194, 41, 55, 0.45);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
     color: var(--cream);
   }
   .dropzone h2 {
@@ -131,8 +131,8 @@
   }
 
   .file-selected {
-    margin-top: 18px;
-    padding: 14px 16px;
+    margin-top: 16px;
+    padding: 13px 16px;
     border-radius: 14px;
     background: rgba(244, 237, 229, 0.05);
     border: 1px solid rgba(244, 237, 229, 0.14);
@@ -141,10 +141,7 @@
     justify-content: space-between;
     gap: 12px;
   }
-  .file-meta {
-    min-width: 0;
-    text-align: left;
-  }
+  .file-meta { min-width: 0; text-align: left; }
   .file-name {
     font-size: 14px;
     font-weight: 600;
@@ -153,11 +150,54 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .file-size {
-    font-size: 12px;
-    color: var(--muted);
-    margin-top: 2px;
+  .file-size { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .field-wrap {
+    margin-top: 16px;
+    text-align: left;
   }
+  .field-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 7px;
+  }
+  .field-input {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(244, 237, 229, 0.04);
+    border: 1px solid var(--border);
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .field-input::placeholder { color: #6E7A82; }
+  .field-input:focus {
+    border-color: rgba(194, 41, 55, 0.65);
+    background: rgba(244, 237, 229, 0.06);
+  }
+
+  .toggle-row {
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--cream);
+    cursor: pointer;
+    user-select: none;
+  }
+  .toggle-row input {
+    width: 16px;
+    height: 16px;
+    accent-color: #C22937;
+    cursor: pointer;
+  }
+
   .btn-text {
     background: none;
     border: none;
@@ -173,7 +213,7 @@
 
   .btn-primary {
     width: 100%;
-    margin-top: 20px;
+    margin-top: 18px;
     padding: 15px 24px;
     border: 1px solid rgba(244, 237, 229, 0.22);
     border-radius: 14px;
@@ -196,11 +236,7 @@
     transform: translateY(-1px);
     box-shadow: 0 14px 36px rgba(194, 41, 55, 0.58);
   }
-  .btn-primary:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-    box-shadow: none;
-  }
+  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
 
   .btn-secondary {
     width: 100%;
@@ -229,17 +265,8 @@
     gap: 12px;
     margin-bottom: 14px;
   }
-  .stage-label {
-    font-size: 15.5px;
-    font-weight: 600;
-    color: #FFFFFF;
-  }
-  .pct-label {
-    font-size: 20px;
-    font-weight: 800;
-    color: var(--cream);
-    font-variant-numeric: tabular-nums;
-  }
+  .stage-label { font-size: 15.5px; font-weight: 600; color: #FFFFFF; }
+  .pct-label { font-size: 20px; font-weight: 800; color: var(--cream); font-variant-numeric: tabular-nums; }
   .bar-track {
     width: 100%;
     height: 11px;
@@ -263,10 +290,7 @@
     font-size: 12.5px;
     color: var(--muted);
   }
-  .log-toggle {
-    margin-top: 18px;
-    text-align: center;
-  }
+  .log-toggle { margin-top: 16px; text-align: center; }
   .log-box {
     margin-top: 12px;
     padding: 12px 14px;
@@ -284,7 +308,77 @@
     text-align: left;
   }
 
-  /* ---- STATE 3: DONE ---- */
+  /* ---- STATE 2.5: REVIEW STORYBOARD ---- */
+  .review-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .review-title { font-size: 16px; font-weight: 700; color: #FFFFFF; }
+  .review-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 16px; }
+  .broll-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(135, 8, 18, 0.22);
+    border: 1px solid rgba(194, 41, 55, 0.45);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--cream);
+  }
+  .scene-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 310px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .scene-row {
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(244, 237, 229, 0.035);
+    border: 1px solid rgba(244, 237, 229, 0.10);
+  }
+  .scene-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11.5px;
+    margin-bottom: 6px;
+  }
+  .scene-type {
+    font-weight: 700;
+    color: #E3A0A7;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .scene-time { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .scene-input {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(244, 237, 229, 0.14);
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    outline: none;
+  }
+  .scene-input:focus { border-color: rgba(194, 41, 55, 0.7); }
+  .scene-static { font-size: 13px; color: var(--cream); opacity: 0.85; }
+
+  /* ---- STATE 3: DONE + INSTAGRAM COPY ---- */
   .done-badge {
     display: inline-flex;
     align-items: center;
@@ -306,7 +400,7 @@
   }
   .player-wrap video {
     width: 100%;
-    max-width: 280px;
+    max-width: 270px;
     aspect-ratio: 9 / 16;
     border-radius: 18px;
     background: #000;
@@ -314,10 +408,54 @@
     box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
   }
   .done-name {
-    margin-top: 12px;
+    margin-top: 10px;
     font-size: 13px;
     color: var(--muted);
     text-align: center;
+  }
+  .copy-card {
+    margin-top: 18px;
+    padding: 16px;
+    border-radius: 16px;
+    background: rgba(244, 237, 229, 0.035);
+    border: 1px solid rgba(244, 237, 229, 0.13);
+    text-align: left;
+  }
+  .copy-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .copy-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #E3A0A7;
+  }
+  .btn-copy {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(244, 237, 229, 0.22);
+    background: rgba(135, 8, 18, 0.35);
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-copy:hover { background: rgba(194, 41, 55, 0.55); }
+  .copy-body {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--cream);
+    white-space: pre-wrap;
+  }
+  .copy-tags {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--muted);
   }
 
   /* ---- ERROR ---- */
@@ -345,7 +483,7 @@
     <div class="header">
       <img class="brand-tower" src="/brand/torre.png" alt="La vie en Parfum" onerror="this.style.display='none'" />
       <h1>Editor PRO <span>La vie en Parfum</span></h1>
-      <p>Selecione o vídeo bruto — o resto acontece no seu padrão automaticamente.</p>
+      <p>Selecione o vídeo bruto — o Diretor de IA cuida do roteiro, fotos e legendas.</p>
     </div>
 
     <div class="card">
@@ -372,10 +510,21 @@
           <button id="btn-change" class="btn-text" type="button">Trocar</button>
         </div>
 
+        <div class="field-wrap">
+          <label class="field-label" for="context-input">Contexto / Nome do perfume (opcional)</label>
+          <input id="context-input" class="field-input" type="text" maxlength="240"
+                 placeholder="Ex.: Sauvage Elixir, resenha rápida, foco em fixação..." />
+        </div>
+
+        <label class="toggle-row">
+          <input id="review-toggle" type="checkbox" checked />
+          <span>Revisar roteiro da IA antes de renderizar</span>
+        </label>
+
         <div id="upload-error" class="error-box hidden"></div>
 
         <button id="btn-start" class="btn-primary" type="button" disabled>
-          <span>Editar vídeo</span>
+          <span>Planejar e editar vídeo</span>
         </button>
       </div>
 
@@ -398,6 +547,23 @@
         <div id="log-box" class="log-box hidden"></div>
       </div>
 
+      <!-- STATE 2.5: REVIEW STORYBOARD -->
+      <div id="view-review" class="hidden">
+        <div class="review-head">
+          <div class="review-title">Revisão Rápida do Roteiro</div>
+          <span id="review-dur" class="scene-time"></span>
+        </div>
+        <div class="review-sub">Confira as cenas planejadas pela IA (edite qualquer título se quiser) antes de renderizar.</div>
+        <div id="broll-chips" class="broll-chips hidden"></div>
+        <div id="scene-list" class="scene-list"></div>
+
+        <button id="btn-approve" class="btn-primary" type="button">
+          <span>Aprovar e renderizar vídeo</span>
+        </button>
+        <button id="btn-replan" class="btn-secondary" type="button">Gerar outro roteiro (IA)</button>
+        <button id="btn-cancel-review" class="btn-text" type="button" style="width:100%;margin-top:6px;">Cancelar e trocar vídeo</button>
+      </div>
+
       <!-- STATE 3: DONE -->
       <div id="view-done" class="hidden" style="text-align:center;">
         <div id="done-badge" class="done-badge">✓ Vídeo pronto</div>
@@ -405,6 +571,15 @@
           <video id="result-video" controls playsinline preload="metadata"></video>
         </div>
         <div id="done-name" class="done-name"></div>
+
+        <div id="ig-copy-card" class="copy-card hidden">
+          <div class="copy-head">
+            <span class="copy-title">Legenda pronta para o Instagram</span>
+            <button id="btn-copy-ig" class="btn-copy" type="button">Copiar legenda</button>
+          </div>
+          <div id="ig-caption" class="copy-body"></div>
+          <div id="ig-hashtags" class="copy-tags"></div>
+        </div>
 
         <a id="btn-download" class="btn-primary" href="#" download>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
@@ -433,12 +608,15 @@ const $ = (id) => document.getElementById(id);
 const views = {
   upload: $('view-upload'),
   progress: $('view-progress'),
+  review: $('view-review'),
   done: $('view-done'),
   error: $('view-error'),
 };
 
 let selectedFile = null;
 let pollTimer = null;
+let reviewRenderedKey = '';
+let currentIgText = '';
 
 function showView(name) {
   Object.entries(views).forEach(([k, el]) => el.classList.toggle('hidden', k !== name));
@@ -454,6 +632,10 @@ function fmtTime(sec) {
   const m = Math.floor(s / 60);
   const r = s % 60;
   return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+}
+
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
 function setSelectedFile(file) {
@@ -480,16 +662,10 @@ fileInput.addEventListener('change', (e) => {
 });
 
 ['dragenter', 'dragover'].forEach((ev) => {
-  dropzone.addEventListener(ev, (e) => {
-    e.preventDefault();
-    dropzone.classList.add('dragover');
-  });
+  dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
 });
 ['dragleave', 'drop'].forEach((ev) => {
-  dropzone.addEventListener(ev, (e) => {
-    e.preventDefault();
-    dropzone.classList.remove('dragover');
-  });
+  dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove('dragover'); });
 });
 dropzone.addEventListener('drop', (e) => {
   if (e.dataTransfer.files && e.dataTransfer.files[0]) setSelectedFile(e.dataTransfer.files[0]);
@@ -501,6 +677,67 @@ $('btn-toggle-log').addEventListener('click', () => {
   $('btn-toggle-log').textContent = hidden ? 'Ver log técnico' : 'Ocultar log técnico';
 });
 
+function renderReviewScreen(summary) {
+  if (!summary) return;
+  const key = JSON.stringify(summary);
+  if (key === reviewRenderedKey) return;
+  reviewRenderedKey = key;
+
+  $('review-dur').textContent = `Duração final: ~${summary.duration}s`;
+
+  const chipsEl = $('broll-chips');
+  const pops = summary.visual_popups || [];
+  if (pops.length) {
+    chipsEl.innerHTML = pops.map((p) => {
+      const tag = p.display_mode === 'triptych_slow' ? 'Triptych' : 'B-Roll';
+      return `<span class="chip">${tag}: ${esc(p.label)} (${p.start}s)</span>`;
+    }).join('');
+    chipsEl.classList.remove('hidden');
+  } else {
+    chipsEl.classList.add('hidden');
+  }
+
+  const listEl = $('scene-list');
+  listEl.innerHTML = (summary.scenes || []).map((sc) => {
+    const body = sc.editable
+      ? `<input class="scene-input" data-idx="${sc.index}" value="${esc(sc.headline)}" placeholder="Título da cena" />`
+      : `<div class="scene-static">${esc(sc.headline || sc.subheadline || 'Fala livre com zooms dinâmicos')}</div>`;
+    return `
+      <div class="scene-row">
+        <div class="scene-meta">
+          <span class="scene-type">${esc(sc.type_label)}</span>
+          <span class="scene-time">${sc.start}s – ${sc.end}s</span>
+        </div>
+        ${body}
+      </div>
+    `;
+  }).join('');
+}
+
+function renderInstagramCopy(copy) {
+  const card = $('ig-copy-card');
+  if (!copy || (!copy.caption && !copy.hashtags)) {
+    card.classList.add('hidden');
+    currentIgText = '';
+    return;
+  }
+  $('ig-caption').textContent = copy.caption || '';
+  $('ig-hashtags').textContent = copy.hashtags || '';
+  currentIgText = [copy.caption, copy.hashtags].filter(Boolean).join('\n\n');
+  card.classList.remove('hidden');
+}
+
+$('btn-copy-ig').addEventListener('click', async () => {
+  if (!currentIgText) return;
+  try {
+    await navigator.clipboard.writeText(currentIgText);
+    $('btn-copy-ig').textContent = '✓ Copiado!';
+    setTimeout(() => { $('btn-copy-ig').textContent = 'Copiar legenda'; }, 2000);
+  } catch {
+    $('btn-copy-ig').textContent = 'Selecione o texto';
+  }
+});
+
 function startPolling() {
   if (pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(checkStatus, 1000);
@@ -508,10 +745,7 @@ function startPolling() {
 }
 
 function stopPolling() {
-  if (pollTimer) {
-    clearInterval(pollTimer);
-    pollTimer = null;
-  }
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
 }
 
 async function checkStatus() {
@@ -531,6 +765,10 @@ async function checkStatus() {
         box.textContent = data.log_tail.join('\n');
         box.scrollTop = box.scrollHeight;
       }
+    } else if (data.state === 'review') {
+      stopPolling();
+      showView('review');
+      renderReviewScreen(data.storyboard_summary);
     } else if (data.state === 'done') {
       stopPolling();
       showView('done');
@@ -541,28 +779,30 @@ async function checkStatus() {
       $('btn-download').setAttribute('download', data.output_name);
       $('done-name').textContent = data.output_name;
       $('done-badge').textContent = `✓ Pronto em ${fmtTime(data.elapsed_sec)}`;
+      renderInstagramCopy(data.instagram_copy);
     } else if (data.state === 'error') {
       stopPolling();
       showView('error');
       $('err-detail').textContent = data.error || 'Erro desconhecido.';
     }
-  } catch (err) {
-    // Wait next tick if transient
-  }
+  } catch (err) {}
 }
 
 $('btn-start').addEventListener('click', () => {
   if (!selectedFile) return;
   $('upload-error').classList.add('hidden');
+  reviewRenderedKey = '';
   showView('progress');
   $('stage-label').textContent = 'Carregando vídeo...';
-  $('pct-label').textContent = '0%';
+  $('pct-label').textContent = '2%';
   $('bar-fill').style.width = '2%';
   $('proc-file').textContent = selectedFile.name;
   $('elapsed-label').textContent = '00:00';
 
   const form = new FormData();
   form.append('file', selectedFile);
+  form.append('context', $('context-input').value.trim());
+  form.append('review_mode', $('review-toggle').checked ? '1' : '0');
 
   const xhr = new XMLHttpRequest();
   xhr.open('POST', '/upload');
@@ -570,8 +810,9 @@ $('btn-start').addEventListener('click', () => {
     if (e.lengthComputable) {
       const p = Math.min(99, Math.round((e.loaded / e.total) * 100));
       $('stage-label').textContent = `Carregando vídeo (${p}%)...`;
-      $('pct-label').textContent = Math.max(2, Math.round(p * 0.04)) + '%';
-      $('bar-fill').style.width = Math.max(2, Math.round(p * 0.04)) + '%';
+      const barP = Math.max(2, Math.round(p * 0.06));
+      $('pct-label').textContent = barP + '%';
+      $('bar-fill').style.width = barP + '%';
     }
   };
   xhr.onload = () => {
@@ -598,8 +839,36 @@ $('btn-start').addEventListener('click', () => {
   xhr.send(form);
 });
 
+$('btn-approve').addEventListener('click', async () => {
+  const edits = [];
+  document.querySelectorAll('.scene-input').forEach((inp) => {
+    edits.push({ index: Number(inp.dataset.idx), headline: inp.value });
+  });
+  showView('progress');
+  $('stage-label').textContent = 'Iniciando renderização do roteiro aprovado...';
+  $('pct-label').textContent = '38%';
+  $('bar-fill').style.width = '38%';
+  await fetch('/render', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ edits }),
+  });
+  startPolling();
+});
+
+$('btn-replan').addEventListener('click', async () => {
+  reviewRenderedKey = '';
+  showView('progress');
+  $('stage-label').textContent = 'Gerando novo roteiro com o Diretor de IA...';
+  $('pct-label').textContent = '35%';
+  $('bar-fill').style.width = '35%';
+  await fetch('/replan', { method: 'POST' });
+  startPolling();
+});
+
 async function resetToUpload() {
   stopPolling();
+  reviewRenderedKey = '';
   $('result-video').pause();
   $('result-video').removeAttribute('src');
   $('result-video').load();
@@ -611,8 +880,8 @@ async function resetToUpload() {
 
 $('btn-new').addEventListener('click', resetToUpload);
 $('btn-retry').addEventListener('click', resetToUpload);
+$('btn-cancel-review').addEventListener('click', resetToUpload);
 
-// Resume current state on page reload
 checkStatus().then(() => {
   fetch('/status').then(r => r.json()).then(d => {
     if (d.state === 'running') startPolling();

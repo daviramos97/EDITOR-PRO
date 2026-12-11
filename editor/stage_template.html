@@ -1033,7 +1033,8 @@ function renderVisualPopups(t, mode) {
   let activeIdx = -1;
   for (let i = 0; i < list.length; i++) {
     const p = list[i];
-    if (t >= p.start && t <= p.end && p.image_url) {
+    const hasMedia = Boolean(p.image_url) || (Array.isArray(p.items) && p.items.length > 0);
+    if (t >= p.start && t <= p.end && hasMedia) {
       active = p;
       activeIdx = i;
       break;
@@ -1049,6 +1050,75 @@ function renderVisualPopups(t, mode) {
   const cat = active.category || '';
   const label = active.label || '';
   const displayMode = active.display_mode || 'side_alternating';
+
+  // MODO TRIPTYCH / DIPTYCH EDITORIAL (2 ou 3 faixas verticais revelando no tempo exato da fala + slow Ken Burns)
+  if (displayMode === 'triptych_slow' && Array.isArray(active.items) && active.items.length >= 2) {
+    const fadeIn = easeOutCubic(lt / 0.26);
+    const outStart = Math.max(0.35, dur - 0.28);
+    const fadeOut = lt > outStart ? 1 - easeOutCubic((lt - outStart) / 0.28) : 1.0;
+    const op = clamp01(fadeIn * fadeOut);
+    const z0 = Number(active.kb_from ?? 1.02);
+    const z1 = Number(active.kb_to ?? 1.11);
+    const items = active.items.slice(0, 3);
+    const colsHtml = items.map((it, idx) => {
+      const revAt = Number(it.reveal_at ?? idx * 0.28);
+      const colLt = lt - revAt;
+      const colP = easeOutCubic(colLt / 0.30);
+      const colProg = clamp01(Math.max(0, colLt) / Math.max(0.6, dur - revAt));
+      const kbScale = z0 + (z1 - z0) * colProg;
+      const panY = -10 * colProg;
+      const colOp = clamp01(colP);
+      const colDy = (1 - colP) * 28;
+      const borderLeft = idx > 0 ? 'border-left: 2px solid rgba(244, 237, 229, 0.24);' : '';
+      const fontSize = items.length === 3 ? 24 : 28;
+      return `
+        <div style="
+          flex:1; height:100%; position:relative; overflow:hidden;
+          background:#0B0A0B; ${borderLeft}
+          opacity:${colOp.toFixed(3)};
+        ">
+          <img src="${it.image_url}" style="
+            position:absolute; inset:0; width:100%; height:100%;
+            object-fit:cover; display:block;
+            transform: translateY(${panY.toFixed(1)}px) scale(${kbScale.toFixed(4)});
+            transform-origin: center center;
+            filter: contrast(1.05) saturate(1.06) brightness(0.84);
+          " />
+          <div style="
+            position:absolute; inset:0;
+            background: linear-gradient(180deg, rgba(11,10,11,0.78) 0%, rgba(11,10,11,0.10) 28%, rgba(11,10,11,0.12) 64%, rgba(11,10,11,0.86) 100%);
+          "></div>
+          <div style="
+            position:absolute; top:205px; left:14px; right:14px;
+            display:flex; flex-direction:column; align-items:center; text-align:center;
+            transform: translateY(${colDy.toFixed(1)}px);
+          ">
+            <div style="
+              display:inline-flex; flex-direction:column; align-items:center; gap:5px;
+              padding:12px 18px; border-radius:18px;
+              background:rgba(11, 10, 11, 0.74);
+              border:1px solid rgba(244, 237, 229, 0.22);
+              box-shadow: 0 12px 28px rgba(0,0,0,0.58);
+            ">
+              <span style="width:8px; height:8px; border-radius:50%; background:#C22937; box-shadow:0 0 10px rgba(194,41,55,0.95);"></span>
+              <span style="font-family:'Inter',sans-serif; font-size:${fontSize}px; font-weight:800; letter-spacing:0.05em; text-transform:uppercase; color:#FFFFFF; line-height:1.1;">${escHtml(it.label || '')}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    layer.innerHTML = `
+      <div style="
+        position:absolute; inset:0; width:1080px; height:1920px;
+        display:flex; flex-direction:row; overflow:hidden; background:#0B0A0B;
+        opacity:${op.toFixed(3)};
+      ">
+        ${colsHtml}
+      </div>
+    `;
+    return `vpt${activeIdx}:${Math.round(lt * 24)}`;
+  }
 
   // MODO B-ROLL FULLSCREEN SLOW (1080x1920 com movimento Ken Burns continuo + vinheta + rotulo editorial)
   if (displayMode === 'fullscreen_slow') {

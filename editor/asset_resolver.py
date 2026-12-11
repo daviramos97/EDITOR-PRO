@@ -414,18 +414,76 @@ def detect_and_resolve_popups(
         else:
             i += 1
 
-    # Ajusta janelas em sequencias rapidas (ex: "cedro, vetiver, couro") para nao encavalar
-    for idx in range(len(hits)):
-        if idx + 1 < len(hits):
-            next_start = hits[idx + 1]["start"]
-            if hits[idx]["end"] > next_start - 0.06:
-                hits[idx]["end"] = round(max(hits[idx]["start"] + 0.55, next_start - 0.06), 3)
-        if position_mode == "side_alternating":
-            hits[idx]["side"] = "right" if (idx % 2 == 0) else "left"
-        else:
-            hits[idx]["side"] = "center"
+    # No modo fullscreen_slow, agrupa sequencias rapidas de 2-3 notas (gap <= 1.85s) em Triptych/Diptych editorial!
+    if position_mode == "fullscreen_slow" and hits:
+        cluster_gap = float(cfg.get("triptych_gap_sec", 1.85))
+        grouped: list[dict[str, Any]] = []
+        idx = 0
+        while idx < len(hits):
+            cluster = [hits[idx]]
+            sc_cur = _scene_at(hits[idx]["start"])
+            sc_end_cur = float((sc_cur or {}).get("end", duration))
+            j = idx + 1
+            while j < len(hits) and len(cluster) < 3:
+                gap = hits[j]["start"] - cluster[-1]["start"]
+                if gap <= cluster_gap and hits[j]["start"] < sc_end_cur - 0.35:
+                    cluster.append(hits[j])
+                    j += 1
+                else:
+                    break
+
+            if len(cluster) >= 2:
+                g_start = cluster[0]["start"]
+                last_s = cluster[-1]["start"]
+                max_end = min(duration - 0.15, sc_end_cur - 0.04)
+                g_end = round(min(max_end, max(last_s + 2.25, g_start + 3.0)), 3)
+                items = []
+                for it in cluster:
+                    items.append({
+                        "slug": it["slug"],
+                        "label": it["label"],
+                        "category": it["category"],
+                        "image_path": it["image_path"],
+                        "reveal_at": round(max(0.0, it["start"] - g_start), 3),
+                    })
+                grouped.append({
+                    "slug": "_".join(it["slug"] for it in cluster),
+                    "label": " • ".join(it["label"] for it in cluster),
+                    "category": cluster[0]["category"],
+                    "kind": "triptych",
+                    "display_mode": "triptych_slow",
+                    "kb_from": kb_from,
+                    "kb_to": round(min(kb_to, 1.11), 2),
+                    "start": round(g_start, 3),
+                    "end": g_end,
+                    "items": items,
+                })
+            else:
+                grouped.append(cluster[0])
+            idx = j
+
+        # Garante zero sobreposicao entre blocos consecutivos
+        for k in range(len(grouped) - 1):
+            nxt_start = grouped[k + 1]["start"]
+            if grouped[k]["end"] > nxt_start - 0.08:
+                grouped[k]["end"] = round(max(grouped[k]["start"] + 0.9, nxt_start - 0.08), 3)
+        hits = [h for h in grouped if (h["end"] - h["start"]) >= 0.70]
+    else:
+        # Ajusta janelas em sequencias rapidas no modo lateral
+        for idx in range(len(hits)):
+            if idx + 1 < len(hits):
+                next_start = hits[idx + 1]["start"]
+                if hits[idx]["end"] > next_start - 0.06:
+                    hits[idx]["end"] = round(max(hits[idx]["start"] + 0.55, next_start - 0.06), 3)
+            if position_mode == "side_alternating":
+                hits[idx]["side"] = "right" if (idx % 2 == 0) else "left"
+            else:
+                hits[idx]["side"] = "center"
 
     if hits:
-        labels = ", ".join(h["label"] for h in hits)
-        print(f"[BibliotecaVisual] {len(hits)} pop-up(s) sincronizados: {labels}", flush=True)
+        labels = ", ".join(
+            f"Triptych({h['label']})" if h.get("display_mode") == "triptych_slow" else h["label"]
+            for h in hits
+        )
+        print(f"[BibliotecaVisual] {len(hits)} bloco(s) visuais sincronizados: {labels}", flush=True)
     return hits

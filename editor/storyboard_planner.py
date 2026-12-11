@@ -334,16 +334,25 @@ def _sanitize_ai_storyboard(parsed: dict, words: list, total_dur: float, style: 
         sfx.append({"time": round(t, 3), "name": name, "gain": round(gain, 2)})
     sfx.sort(key=lambda x: x["time"])
 
+    # 5) Sanitize Instagram Copy (caption + hashtags + hook_titles)
+    raw_copy = parsed.get("instagram_copy") if isinstance(parsed.get("instagram_copy"), dict) else {}
+    ig_copy = {
+        "caption": str(raw_copy.get("caption") or "").strip(),
+        "hashtags": str(raw_copy.get("hashtags") or "").strip(),
+        "hook_titles": [str(x).strip() for x in (raw_copy.get("hook_titles") or []) if str(x).strip()][:3],
+    }
+
     return {
         "duration": round(total_dur, 3),
         "scenes": scenes,
         "callouts": callouts,
         "sfx": sfx,
         "caption_chunks": caption_chunks,
+        "instagram_copy": ig_copy,
     }
 
 
-def generate_ai_storyboard(cut_data: dict, style: dict) -> dict | None:
+def generate_ai_storyboard(cut_data: dict, style: dict, context_hint: str = "") -> dict | None:
     """
     Uses Gemini Flash to direct a bespoke editorial storyboard tailored to ANY video topic,
     preserving the exact Editor PRO aesthetic standards.
@@ -363,12 +372,13 @@ def generate_ai_storyboard(cut_data: dict, style: dict) -> dict | None:
 
     # Compact indexed word list so Gemini knows exact timestamps AND can fix Whisper typos cleanly
     indexed_words = " ".join(f"[{i}@{w['start']:.2f}s]{w['word']}" for i, w in enumerate(words))
+    ctx_block = f"\nCONTEXTO INFORMADO PELO CRIADOR (priorize na grafia de nomes e no foco): {context_hint.strip()}\n" if (context_hint or "").strip() else ""
 
     prompt = f"""Você é o Diretor de Arte Sênior do Editor PRO (estilo editorial luxo minimalista para Instagram Reels 9:16).
 Analise a transcrição palavra por palavra abaixo (formato [índice@tempo_s]palavra) e crie um storyboard 100% ADAPTADO AO ASSUNTO REAL deste vídeo — seja qual for o tema (finanças, negócios, rotina, tecnologia, saúde, produtividade, perfumaria, curiosidades, etc.).
 
 DURAÇÃO TOTAL CORTADA: {total_dur:.3f} segundos.
-MARCA / APRESENTADOR (use o selo brand_badge SOMENTE se o falante se apresentar ou citar a marca): {brand_name} / {speaker}.
+MARCA / APRESENTADOR (use o selo brand_badge SOMENTE se o falante se apresentar ou citar a marca): {brand_name} / {speaker}.{ctx_block}
 
 TRANSCRIÇÃO COM TIMESTAMPS EXATOS:
 {indexed_words}
@@ -401,7 +411,8 @@ TEMPLATES VISUAIS DISPONÍVEIS:
    Campos: {{"eyebrow": "", "left": {{"label": "Opção A", "sub": "detalhe curto", "pct": 88, "badge": "valor/tempo", "reveal_at": 0.35}}, "right": {{"label": "Opção B", "sub": "detalhe curto", "pct": 26, "badge": "valor/tempo", "reveal_at": 2.5}}}}
    (reveal_at é em segundos RELATIVOS ao start da cena, sincronizado com a fala!)
 7. "notes_showcase" (mode: "split", split_crop_y: 115):
-   Card de 2 COLUNAS ANIMADAS — funciona para QUALQUER lista de 2 grupos (ex.: "O que funciona" vs "O que atrapalha", "Vantagens" vs "Riscos", "Robustas" vs "Leves").
+   Card de 2 COLUNAS ANIMADAS — use para listas conceituais de 2 grupos (ex.: "O que funciona" vs "O que atrapalha", "Vantagens" vs "Riscos").
+   ATENÇÃO PERFUMARIA: quando o falante estiver citando NOTAS/INGREDIENTES DE PERFUME (ex.: couro, cedro, vetiver, bergamota, baunilha, oud), PREFIRA usar mode: "full" com template: "none" nesse trecho para que o motor exiba automaticamente fotos editoriais em Triptych / B-Roll Fullscreen Slow! Reserve gráficos split para ciência (science_vapor), números/comparações (comparison_bars) e passos (checklist_reveal).
    Campos: {{"eyebrow": "", "strong_label": "Grupo Positivo/Forte", "light_label": "Grupo Leve/Fraco", "strong_items": [{{"name": "Item 1", "reveal_at": 0.4}}], "light_items": [{{"name": "Item A", "reveal_at": 3.5}}]}}
 8. "checklist_reveal" (mode: "full" ou "split"):
    Use quando o falante lista 2 ou 3 passos, motivos ou dicas em sequência.
@@ -440,7 +451,12 @@ Retorne APENAS JSON válido (todas as propriedades da cena DEVEM ficar diretamen
     {{"start": 2.1, "end": 5.2, "mode": "full", "zoom_mode": "push_in", "zoom_from": 1.0, "zoom_to": 1.06, "template": "myth_bust", "eyebrow": "", "headline": "Texto do Mito", "headline_size": 78, "subheadline": "", "typing": true, "typing_start": 0.06, "typing_duration": 1.05, "stamp_at": -1}}
   ],
   "callouts": [{{"start": 10.5, "end": 12.0, "text": "R$ 10 mil"}}],
-  "sfx": [{{"time": 0.04, "name": "thud", "gain": 1.15}}]
+  "sfx": [{{"time": 0.04, "name": "thud", "gain": 1.15}}],
+  "instagram_copy": {{
+    "caption": "Legenda editorial de 3 a 5 linhas no tom sofisticado da marca La vie en Parfum resumindo o vídeo + pergunta de engajamento no final.",
+    "hashtags": "#lavieenparfum #perfumaria #perfumes #dicasdeperfume",
+    "hook_titles": ["Título curto de capa 1", "Título curto de capa 2", "Título curto de capa 3"]
+  }}
 }}"""
 
     print("[Storyboard IA] Planejando roteiro visual sob medida com Gemini...")
@@ -647,7 +663,7 @@ def generate_auto_storyboard(cut_data: dict, style: dict) -> dict:
     }
 
 
-def load_or_create_storyboard(cut_data: dict, style: dict, work_dir: Path) -> dict:
+def load_or_create_storyboard(cut_data: dict, style: dict, work_dir: Path, context_hint: str = "") -> dict:
     custom_path = work_dir / "storyboard_custom.json"
     out_path = work_dir / "storyboard.json"
     if custom_path.exists():
@@ -659,7 +675,7 @@ def load_or_create_storyboard(cut_data: dict, style: dict, work_dir: Path) -> di
         return sb
 
     # 1) Try Gemini AI Director (100% topic-agnostic!)
-    sb = generate_ai_storyboard(cut_data, style)
+    sb = generate_ai_storyboard(cut_data, style, context_hint=context_hint)
     # 2) Graceful offline fallback
     if not sb:
         print("[Storyboard] Gerando storyboard local baseado na Folha de Estilo...")

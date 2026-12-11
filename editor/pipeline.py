@@ -45,16 +45,20 @@ def process_single_video(
     model_size: str = "small",
     workers: int = 4,
     force: bool = False,
+    context_hint: str = "",
+    plan_only: bool = False,
+    render_only: bool = False,
 ):
     stem = video_path.stem
     out_mp4 = output_dir / f"{stem}_PRONTO.mp4"
-    if out_mp4.exists() and not force:
+    if out_mp4.exists() and not force and not plan_only and not render_only:
         print(f"[Editor PRO] Ja existe: {out_mp4.name} (use --force para reprocessar)")
         return out_mp4
 
     t0 = time.time()
     print("=" * 64)
-    print(f"[Editor PRO] Iniciando edicao: {video_path.name}")
+    mode_tag = " [PLANO]" if plan_only else (" [RENDER]" if render_only else "")
+    print(f"[Editor PRO]{mode_tag} Iniciando edicao: {video_path.name}")
     print("=" * 64)
 
     style = json.loads(style_path.read_text(encoding="utf-8"))
@@ -64,12 +68,31 @@ def process_single_video(
     # 1. Ensure SFX library
     sfx_dir = ensure_sfx_library(EDITOR_DIR / "assets" / "sfx")
 
-    # 2. Transcribe + Smart Cuts (silences, mistakes, retakes)
-    os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
-    cut_data = run_transcribe_cut(str(video_path), str(style_path), str(work_dir), model_size=model_size)
+    # 2 & 3. Transcribe + Storyboard (or load approved plan in --render-only)
+    if render_only:
+        cut_path = work_dir / "transcript_cut_locked.json"
+        if not cut_path.exists():
+            cut_path = work_dir / "transcript_cut.json"
+        sb_path = work_dir / "storyboard.json"
+        if not cut_path.exists() or not sb_path.exists():
+            raise RuntimeError("Plano ainda nao foi gerado para --render-only.")
+        cut_data = json.loads(cut_path.read_text(encoding="utf-8"))
+        storyboard = json.loads(sb_path.read_text(encoding="utf-8"))
+        print(f"[Editor PRO] Carregado roteiro aprovado ({len(storyboard.get('scenes', []))} cenas).", flush=True)
+    else:
+        os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
+        cut_data = run_transcribe_cut(
+            str(video_path),
+            str(style_path),
+            str(work_dir),
+            model_size=model_size,
+            context_hint=context_hint,
+        )
+        storyboard = load_or_create_storyboard(cut_data, style, work_dir, context_hint=context_hint)
 
-    # 3. Storyboard + Word-by-Word Captions
-    storyboard = load_or_create_storyboard(cut_data, style, work_dir)
+    if plan_only:
+        print(f"\n[Editor PRO] PLANO PRONTO PARA REVISAO em {time.time() - t0:.1f}s!", flush=True)
+        return work_dir / "storyboard.json"
 
     # 4. Cut raw video & audio + Optional Virtual Studio Background + 3-shot dynamic framing
     cut_video_path = build_cut_raw_video(video_path, cut_data, work_dir, style)
@@ -112,6 +135,9 @@ def main():
     parser.add_argument("--model", default="small", help="Modelo Whisper (tiny/base/small/medium)")
     parser.add_argument("--workers", type=int, default=6, help="Workers paralelos Chrome")
     parser.add_argument("--output-dir", default=None, help="Pasta de saida opcional (padrao: Video pronto/)")
+    parser.add_argument("--context", default="", help="Contexto opcional do video/perfume para Whisper e Diretor IA")
+    parser.add_argument("--plan-only", action="store_true", help="Gera apenas transcricao e storyboard.json para revisao")
+    parser.add_argument("--render-only", action="store_true", help="Renderiza usando storyboard.json ja aprovado")
     args = parser.parse_args()
 
     raw_dir = find_folder(PROJECT_ROOT, ["Vídeo bruto", "Video bruto"])
@@ -143,6 +169,9 @@ def main():
             model_size=args.model,
             workers=args.workers,
             force=args.force,
+            context_hint=args.context,
+            plan_only=args.plan_only,
+            render_only=args.render_only,
         )
 
 

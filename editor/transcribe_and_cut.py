@@ -107,7 +107,22 @@ def detect_speech_intervals_rms(wav_path: Path, min_silence_sec: float = 0.22, p
     return intervals, total_dur
 
 
-def transcribe_video(video_path: Path, work_dir: Path, model_size: str = "medium"):
+def _build_whisper_prompt(context_hint: str = "") -> str:
+    base = (
+        "Fala galera, eu sou o Davi da La vie en Parfum. "
+        "Perfumaria, fragrância, Eau de Parfum, Eau de Toilette, Extrait de Parfum, Parfum, "
+        "fixação, projeção, sillage, drydown, pirâmide olfativa, notas de saída, coração e fundo, "
+        "Ambroxan, bergamota, cedro, vetiver, couro, patchouli, oud, sândalo, baunilha, fava tonka, "
+        "âmbar, almíscar, musk, olíbano, incenso, néroli, íris, jasmim, rosa damascena, lavanda, "
+        "pimenta rosa, cardamomo, limão siciliano, abacaxi, composição molecular."
+    )
+    hint = (context_hint or "").strip()
+    if hint:
+        return f"Contexto do vídeo: {hint}. {base}"
+    return base
+
+
+def transcribe_video(video_path: Path, work_dir: Path, model_size: str = "medium", context_hint: str = ""):
     work_dir.mkdir(parents=True, exist_ok=True)
     wav_path = work_dir / "whisper_audio.wav"
     raw_json_path = work_dir / "transcript_raw.json"
@@ -136,11 +151,7 @@ def transcribe_video(video_path: Path, work_dir: Path, model_size: str = "medium
         vad_filter=False,
         beam_size=5,
         condition_on_previous_text=True,
-        initial_prompt=(
-            "Fala galera, eu sou o Davi da La vie en Parfum. "
-            "Perfumaria, fragrância, fixador, matérias-primas, notas olfativas, "
-            "bergamota, cedro, vetiver, couro, abacaxi, limão, composição molecular."
-        ),
+        initial_prompt=_build_whisper_prompt(context_hint),
     )
 
     words = []
@@ -414,7 +425,7 @@ def compute_smart_cuts(raw_data: dict, wav_path: Path, style: dict, manual_drops
     }
 
 
-def run(video_path_str: str, style_path_str: str, work_dir_str: str, model_size: str = "medium"):
+def run(video_path_str: str, style_path_str: str, work_dir_str: str, model_size: str = "medium", context_hint: str = ""):
     video_path = Path(video_path_str)
     style = json.loads(Path(style_path_str).read_text(encoding="utf-8"))
     work_dir = Path(work_dir_str)
@@ -422,7 +433,7 @@ def run(video_path_str: str, style_path_str: str, work_dir_str: str, model_size:
     if locked_path.exists():
         print(f"[Corte] Usando cortes refinados: {locked_path}")
         return json.loads(locked_path.read_text(encoding="utf-8"))
-    raw_data, wav_path = transcribe_video(video_path, work_dir, model_size=model_size)
+    raw_data, wav_path = transcribe_video(video_path, work_dir, model_size=model_size, context_hint=context_hint)
     cut_data = compute_smart_cuts(raw_data, wav_path, style)
     cut_json_path = work_dir / "transcript_cut.json"
     cut_json_path.write_text(json.dumps(cut_data, ensure_ascii=False, indent=2), encoding="utf-8")

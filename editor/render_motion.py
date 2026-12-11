@@ -153,16 +153,28 @@ def render_and_composite(
 
     template_url = template_path.resolve().as_uri()
 
-    # Converte caminhos locais de visual_popups para URIs file:/// acessiveis pelo Chrome Headless
+    # Converte caminhos locais de visual_popups (simples e triptych_slow) para URIs file:///
     sb_render = dict(storyboard)
     if storyboard.get("visual_popups"):
         resolved_popups = []
         for pop in storyboard["visual_popups"]:
             item = dict(pop)
-            img_p = item.get("image_path")
-            if img_p and Path(img_p).is_file():
-                item["image_url"] = Path(img_p).resolve().as_uri()
-                resolved_popups.append(item)
+            if item.get("items"):
+                sub_items = []
+                for sub in item["items"]:
+                    sub_copy = dict(sub)
+                    sp_path = sub_copy.get("image_path")
+                    if sp_path and Path(sp_path).is_file():
+                        sub_copy["image_url"] = Path(sp_path).resolve().as_uri()
+                        sub_items.append(sub_copy)
+                if sub_items:
+                    item["items"] = sub_items
+                    resolved_popups.append(item)
+            else:
+                img_p = item.get("image_path")
+                if img_p and Path(img_p).is_file():
+                    item["image_url"] = Path(img_p).resolve().as_uri()
+                    resolved_popups.append(item)
         sb_render["visual_popups"] = resolved_popups
 
     sb_str = json.dumps(sb_render, ensure_ascii=False)
