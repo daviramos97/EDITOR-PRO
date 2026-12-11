@@ -21,6 +21,10 @@ Biblioteca Visual/perfumes/*
 
 # Large auto-generated audio bed (regenerated automatically by editor/sfx_generator.py)
 editor/assets/sfx/ambient_bed.wav
+editor/assets/music/*.mp3
+editor/assets/music/*.wav
+editor/assets/music/*.m4a
+editor/assets/music/*.flac
 
 # OS / Temp files
 Thumbs.db

@@ -47,6 +47,7 @@ def process_single_video(
     workers: int = 4,
     force: bool = False,
     context_hint: str = "",
+    preset: str = "explicativo",
     plan_only: bool = False,
     render_only: bool = False,
 ):
@@ -93,6 +94,7 @@ def process_single_video(
             cut_data, style, work_dir,
             context_hint=context_hint,
             ignore_custom=(force or plan_only),
+            preset=preset,
         )
 
     if plan_only:
@@ -151,6 +153,7 @@ def main():
     parser.add_argument("--workers", type=int, default=6, help="Workers paralelos Chrome")
     parser.add_argument("--output-dir", default=None, help="Pasta de saida opcional (padrao: Video pronto/)")
     parser.add_argument("--context", default="", help="Contexto opcional do video/perfume para Whisper e Diretor IA")
+    parser.add_argument("--preset", default="explicativo", choices=["explicativo", "review", "storytelling"], help="Preset de formato visual")
     parser.add_argument("--plan-only", action="store_true", help="Gera apenas transcricao e storyboard.json para revisao")
     parser.add_argument("--render-only", action="store_true", help="Renderiza usando storyboard.json ja aprovado")
     args = parser.parse_args()
@@ -185,6 +188,7 @@ def main():
             workers=args.workers,
             force=args.force,
             context_hint=args.context,
+            preset=args.preset,
             plan_only=args.plan_only,
             render_only=args.render_only,
         )

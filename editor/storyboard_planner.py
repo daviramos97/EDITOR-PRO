@@ -54,6 +54,24 @@ VALID_SFX = {
     "ding",
 }
 
+PRESET_GUIDES = {
+    "explicativo": (
+        "FORMATO ESCOLHIDO: EXPLICATIVO / DESCONSTRUÇÃO DE MITO. "
+        "Equilibre ~55% full e ~45% split; abuse de gráficos claros (comparison_bars, science_vapor, checklist_reveal) "
+        "e desconstrução visual (myth_bust) para ensinar com autoridade."
+    ),
+    "review": (
+        "FORMATO ESCOLHIDO: REVIEW / RESENHA DE PERFUME. "
+        "Priorize momentos limpos (mode: 'full', template: 'none') sempre que notas olfativas ou o nome do perfume forem citados "
+        "(para acionar fotos em Triptych / B-Roll HD), use comparison_bars apenas para projeção/fixação/ocasião e evite texto excessivo."
+    ),
+    "storytelling": (
+        "FORMATO ESCOLHIDO: STORYTELLING / CONVERSA ÍNTIMA. "
+        "Mantenha ~80% em tela cheia no rosto do apresentador (template: 'none' com zooms dinâmicos Reels + B-Roll cinematográfico nas notas), "
+        "usando no máximo 1 ou 2 cards sutis (generic_full_pill) nos clímax da história — zero sobrecarga de gráficos."
+    ),
+}
+
 EMPHASIS_KEYWORDS = {
     "nao", "existe", "mito", "mentira", "verdade", "segredo", "erro",
     "nunca", "sempre", "gratis", "curtir", "seguir", "resultado",
@@ -352,7 +370,7 @@ def _sanitize_ai_storyboard(parsed: dict, words: list, total_dur: float, style: 
     }
 
 
-def generate_ai_storyboard(cut_data: dict, style: dict, context_hint: str = "") -> dict | None:
+def generate_ai_storyboard(cut_data: dict, style: dict, context_hint: str = "", preset: str = "explicativo") -> dict | None:
     """
     Uses Gemini Flash to direct a bespoke editorial storyboard tailored to ANY video topic,
     preserving the exact Editor PRO aesthetic standards.
@@ -373,12 +391,15 @@ def generate_ai_storyboard(cut_data: dict, style: dict, context_hint: str = "") 
     # Compact indexed word list so Gemini knows exact timestamps AND can fix Whisper typos cleanly
     indexed_words = " ".join(f"[{i}@{w['start']:.2f}s]{w['word']}" for i, w in enumerate(words))
     ctx_block = f"\nCONTEXTO INFORMADO PELO CRIADOR (priorize na grafia de nomes e no foco): {context_hint.strip()}\n" if (context_hint or "").strip() else ""
+    preset_key = (preset or "explicativo").strip().lower()
+    preset_guide = PRESET_GUIDES.get(preset_key, PRESET_GUIDES["explicativo"])
+    preset_block = f"\nDIRETRIZ DE FORMATO ({preset_key.upper()}): {preset_guide}\n"
 
     prompt = f"""Você é o Diretor de Arte Sênior do Editor PRO (estilo editorial luxo minimalista para Instagram Reels 9:16).
 Analise a transcrição palavra por palavra abaixo (formato [índice@tempo_s]palavra) e crie um storyboard 100% ADAPTADO AO ASSUNTO REAL deste vídeo — seja qual for o tema (finanças, negócios, rotina, tecnologia, saúde, produtividade, perfumaria, curiosidades, etc.).
 
 DURAÇÃO TOTAL CORTADA: {total_dur:.3f} segundos.
-MARCA / APRESENTADOR (use o selo brand_badge SOMENTE se o falante se apresentar ou citar a marca): {brand_name} / {speaker}.{ctx_block}
+MARCA / APRESENTADOR (use o selo brand_badge SOMENTE se o falante se apresentar ou citar a marca): {brand_name} / {speaker}.{ctx_block}{preset_block}
 
 TRANSCRIÇÃO COM TIMESTAMPS EXATOS:
 {indexed_words}
@@ -669,6 +690,7 @@ def load_or_create_storyboard(
     work_dir: Path,
     context_hint: str = "",
     ignore_custom: bool = False,
+    preset: str = "explicativo",
 ) -> dict:
     custom_path = work_dir / "storyboard_custom.json"
     out_path = work_dir / "storyboard.json"
@@ -681,7 +703,7 @@ def load_or_create_storyboard(
         return sb
 
     # 1) Try Gemini AI Director (100% topic-agnostic!)
-    sb = generate_ai_storyboard(cut_data, style, context_hint=context_hint)
+    sb = generate_ai_storyboard(cut_data, style, context_hint=context_hint, preset=preset)
     # 2) Graceful offline fallback
     if not sb:
         print("[Storyboard] Gerando storyboard local baseado na Folha de Estilo...")

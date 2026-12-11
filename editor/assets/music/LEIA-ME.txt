@@ -1,0 +1,9 @@
+Pasta de Trilha Musical de Fundo (Editor PRO - La vie en Parfum)
+
+Basta jogar qualquer arquivo de musica livre de direitos (.mp3, .wav, .m4a, .aac)
+nesta pasta. O Editor PRO vai:
+1. Normalizar o volume da musica automaticamente.
+2. Aplicar ducking automatico (abaixa a musica enquanto voce fala e sobe suavemente nos respiros).
+3. Aplicar fade-in no inicio e fade-out elegante no final do Reel.
+
+Se esta pasta ficar vazia, o editor usa a trilha ambiente padrao automaticamente.

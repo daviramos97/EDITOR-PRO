@@ -63,6 +63,7 @@ _job: dict[str, Any] = {
     "input_path": "",
     "work_dir": "",
     "context_hint": "",
+    "preset": "explicativo",
     "output_name": "",
     "cover_name": "",
     "started_at": 0.0,
@@ -181,10 +182,12 @@ def _run_pipeline_worker(
     context_hint: str = "",
     plan_only: bool = False,
     render_only: bool = False,
+    preset: str = "explicativo",
 ) -> None:
     cmd = [
         sys.executable, "-u", str(PIPELINE_PY),
         str(input_path), "--force", "--output-dir", str(OUT_DIR),
+        "--preset", preset if preset in ("explicativo", "review", "storytelling") else "explicativo",
     ]
     if context_hint.strip():
         cmd.extend(["--context", context_hint.strip()])
@@ -321,6 +324,9 @@ def upload():
         )
 
     context_hint = (request.form.get("context") or "").strip()[:240]
+    preset = (request.form.get("preset") or "explicativo").strip().lower()
+    if preset not in ("explicativo", "review", "storytelling"):
+        preset = "explicativo"
     review_mode = (request.form.get("review_mode") or "1").strip() != "0"
 
     with _job_lock:
@@ -358,6 +364,7 @@ def upload():
         _job["input_path"] = str(dest_path)
         _job["work_dir"] = str(work_dir)
         _job["context_hint"] = context_hint
+        _job["preset"] = preset
         _job["output_name"] = expected_out.name
         _job["started_at"] = time.time()
         _job["finished_at"] = 0.0
@@ -372,7 +379,7 @@ def upload():
 
     worker = threading.Thread(
         target=_run_pipeline_worker,
-        args=(dest_path, expected_out, work_dir, context_hint, review_mode, False),
+        args=(dest_path, expected_out, work_dir, context_hint, review_mode, False, preset),
         daemon=True,
     )
     worker.start()

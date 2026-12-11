@@ -643,6 +643,33 @@
     text-align: center;
   }
 
+  .preset-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .preset-btn {
+    border: 1px solid var(--border);
+    background: rgba(244, 237, 229, 0.03);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 10px 8px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    text-align: center;
+  }
+  .preset-btn:hover { color: var(--cream); border-color: rgba(244, 237, 229, 0.28); }
+  .preset-btn.active {
+    background: rgba(135, 8, 18, 0.34);
+    border-color: var(--bordeaux-lit);
+    color: #FFFFFF;
+    box-shadow: 0 4px 16px rgba(135, 8, 18, 0.30);
+  }
+
   /* ---- ERROR ---- */
   .error-box {
     margin-top: 16px;
@@ -698,6 +725,15 @@
             <div id="file-size" class="file-size"></div>
           </div>
           <button id="btn-change" class="btn-text" type="button">Trocar</button>
+        </div>
+
+        <div class="field-wrap">
+          <label class="field-label">Formato do vídeo (Preset)</label>
+          <div class="preset-row" id="preset-row">
+            <button class="preset-btn active" type="button" data-preset="explicativo">Explicativo</button>
+            <button class="preset-btn" type="button" data-preset="review">Review</button>
+            <button class="preset-btn" type="button" data-preset="storytelling">Storytelling</button>
+          </div>
         </div>
 
         <div class="field-wrap">
@@ -849,6 +885,7 @@ const views = {
 };
 
 let selectedFile = null;
+let selectedPreset = 'explicativo';
 let pollTimer = null;
 let reviewRenderedKey = '';
 let currentIgText = '';
@@ -1046,6 +1083,7 @@ $('btn-start').addEventListener('click', () => {
   const form = new FormData();
   form.append('file', selectedFile);
   form.append('context', $('context-input').value.trim());
+  form.append('preset', selectedPreset);
   form.append('review_mode', $('review-toggle').checked ? '1' : '0');
 
   const xhr = new XMLHttpRequest();
@@ -1143,6 +1181,13 @@ function switchTab(tab) {
 }
 $('tab-editor').addEventListener('click', () => switchTab('editor'));
 $('tab-library').addEventListener('click', () => switchTab('library'));
+
+document.querySelectorAll('#preset-row .preset-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedPreset = btn.getAttribute('data-preset') || 'explicativo';
+    document.querySelectorAll('#preset-row .preset-btn').forEach((b) => b.classList.toggle('active', b === btn));
+  });
+});
 
 function renderLibGrid(elId, countId, items, emptyText) {
   $(countId).textContent = items.length;
