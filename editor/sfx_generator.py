@@ -184,8 +184,12 @@ def make_typing_macbook(path: Path):
         if sr_in != SR and len(x) > 10:
             n_out = int(round(len(x) * SR / sr_in))
             x = np.interp(np.linspace(0, 1, n_out), np.linspace(0, 1, len(x)), x).astype(np.float32)
-        # Keep crisp 1.15s burst with gentle fade-out
-        x = x[: int(SR * 1.15)].copy()
+        # Keep crisp 1.25s burst (tile seamlessly if source is shorter) so sound never ends before last letter
+        target_n = int(SR * 1.25)
+        if len(x) < target_n and len(x) > 0:
+            reps = int(np.ceil(target_n / len(x)))
+            x = np.tile(x, reps)
+        x = x[:target_n].copy()
         n_f = min(int(SR * 0.08), len(x) // 4)
         if n_f > 1:
             x[-n_f:] *= np.linspace(1.0, 0.0, n_f, dtype=np.float32)
@@ -193,12 +197,12 @@ def make_typing_macbook(path: Path):
         _save_wav(path, x)
         return
 
-    # Clean fallback if real recording is absent
-    dur = 1.10
+    # Clean fallback if real recording is absent (1.25s)
+    dur = 1.25
     n = int(SR * dur)
     sig = np.zeros(n, dtype=np.float64)
     rng = np.random.default_rng(2026)
-    taps = [0.02, 0.09, 0.17, 0.24, 0.33, 0.41, 0.50, 0.57, 0.66, 0.74, 0.82, 0.91, 0.99]
+    taps = [0.02, 0.09, 0.17, 0.24, 0.33, 0.41, 0.50, 0.57, 0.66, 0.74, 0.82, 0.91, 0.99, 1.07, 1.15, 1.21]
     for off in taps:
         i0 = int(off * SR)
         m = min(int(0.032 * SR), n - i0)

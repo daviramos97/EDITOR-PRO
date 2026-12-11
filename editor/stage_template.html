@@ -965,10 +965,18 @@ function renderCallouts(t, mode) {
 function renderGenericSplitCard(sc, localT, topEl) {
   const p = easeOutCubic(localT / 0.34);
   const pBar = easeOutExpo((localT - 0.14) / 0.65);
-  const eyebrow = sc.eyebrow || 'DESTAQUE';
-  const headline = sc.headline || '';
-  const accent = sc.accent_word || '';
-  const sub = sc.subheadline || '';
+  const eyebrow = (sc.eyebrow || '').trim();
+  const headline = (sc.headline || '').trim();
+  let accent = (sc.accent_word || '').trim();
+  const sub = (sc.subheadline || '').trim();
+
+  // Evita duplicar palavra quando accent_word ja faz parte do headline (ex: "RETOQUE NECESSARIO" + "RETOQUE")
+  if (accent && headline) {
+    const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (norm(headline).includes(norm(accent))) {
+      accent = '';
+    }
+  }
 
   topEl.innerHTML = `
     <div class="split-grid-bg"></div>
@@ -976,12 +984,9 @@ function renderGenericSplitCard(sc, localT, topEl) {
       width:100%; max-width:950px; padding:38px 46px; text-align:left;
       transform:translateY(${((1 - p) * 24).toFixed(1)}px); opacity:${p.toFixed(3)};
     ">
-      <div class="eyebrow" style="margin-bottom:20px;">
-        <span class="eyebrow-dot"></span>
-        <span>${escHtml(eyebrow)}</span>
-      </div>
-      <div style="font-size:52px; font-weight:800; line-height:1.10; letter-spacing:-0.03em; margin-bottom:14px; color:#FFFFFF;">
-        ${escHtml(headline)} ${accent ? `<span class="serif-italic" style="font-size:64px; font-weight:400; color:#F4EDE5;">${escHtml(accent)}</span>` : ''}
+      ${eyebrow ? `<div class="eyebrow" style="margin-bottom:20px;"><span class="eyebrow-dot"></span><span>${escHtml(eyebrow)}</span></div>` : ''}
+      <div style="font-size:52px; font-weight:800; line-height:1.10; letter-spacing:-0.02em; text-transform:uppercase; margin-bottom:14px; color:#FFFFFF;">
+        ${escHtml(headline)}${accent ? ` <span class="serif-italic" style="font-size:62px; font-weight:400; text-transform:none; color:#F4EDE5;">${escHtml(accent)}</span>` : ''}
       </div>
       ${sub ? `<div style="font-size:25px; color:#9AA8B0; line-height:1.34; margin-bottom:22px;">${escHtml(sub)}</div>` : ''}
       <div style="height:8px; border-radius:99px; background:rgba(244,237,229,0.08); overflow:hidden;">
