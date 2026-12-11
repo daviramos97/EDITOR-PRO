@@ -663,10 +663,16 @@ def generate_auto_storyboard(cut_data: dict, style: dict) -> dict:
     }
 
 
-def load_or_create_storyboard(cut_data: dict, style: dict, work_dir: Path, context_hint: str = "") -> dict:
+def load_or_create_storyboard(
+    cut_data: dict,
+    style: dict,
+    work_dir: Path,
+    context_hint: str = "",
+    ignore_custom: bool = False,
+) -> dict:
     custom_path = work_dir / "storyboard_custom.json"
     out_path = work_dir / "storyboard.json"
-    if custom_path.exists():
+    if custom_path.exists() and not ignore_custom and not context_hint.strip():
         print(f"[Storyboard] Usando storyboard personalizado: {custom_path}")
         sb = json.loads(custom_path.read_text(encoding="utf-8"))
         if "caption_chunks" not in sb:

@@ -88,7 +88,11 @@ def process_single_video(
             model_size=model_size,
             context_hint=context_hint,
         )
-        storyboard = load_or_create_storyboard(cut_data, style, work_dir, context_hint=context_hint)
+        storyboard = load_or_create_storyboard(
+            cut_data, style, work_dir,
+            context_hint=context_hint,
+            ignore_custom=(force or plan_only),
+        )
 
     if plan_only:
         print(f"\n[Editor PRO] PLANO PRONTO PARA REVISAO em {time.time() - t0:.1f}s!", flush=True)
