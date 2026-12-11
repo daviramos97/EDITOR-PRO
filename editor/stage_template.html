@@ -1046,6 +1046,65 @@ function renderVisualPopups(t, mode) {
 
   const dur = Math.max(0.45, active.end - active.start);
   const lt = t - active.start;
+  const cat = active.category || '';
+  const label = active.label || '';
+  const displayMode = active.display_mode || 'side_alternating';
+
+  // MODO B-ROLL FULLSCREEN SLOW (1080x1920 com movimento Ken Burns continuo + vinheta + rotulo editorial)
+  if (displayMode === 'fullscreen_slow') {
+    const fadeIn = easeOutCubic(lt / 0.28);
+    const outStart = Math.max(0.30, dur - 0.28);
+    const fadeOut = lt > outStart ? 1 - easeOutCubic((lt - outStart) / 0.28) : 1.0;
+    const op = clamp01(fadeIn * fadeOut);
+    const prog = clamp01(lt / dur);
+    const z0 = Number(active.kb_from ?? 1.02);
+    const z1 = Number(active.kb_to ?? 1.12);
+    const kbScale = z0 + (z1 - z0) * prog;
+    const panY = -12 * prog;
+    const badgeIn = easeOutCubic((lt - 0.08) / 0.28);
+
+    layer.innerHTML = `
+      <div style="
+        position:absolute; inset:0; width:1080px; height:1920px;
+        overflow:hidden; background:#0B0A0B;
+        opacity:${op.toFixed(3)};
+      ">
+        <img src="${active.image_url}" style="
+          position:absolute; inset:0; width:100%; height:100%;
+          object-fit:cover; display:block;
+          transform: translateY(${panY.toFixed(1)}px) scale(${kbScale.toFixed(4)});
+          transform-origin: center center;
+          filter: contrast(1.04) saturate(1.06) brightness(0.86);
+        " />
+        <div style="
+          position:absolute; inset:0;
+          background:
+            linear-gradient(180deg, rgba(11,10,11,0.72) 0%, rgba(11,10,11,0.12) 26%, rgba(11,10,11,0.10) 64%, rgba(11,10,11,0.82) 100%);
+        "></div>
+        <div style="
+          position:absolute; top:195px; left:64px; right:64px;
+          display:flex; flex-direction:column; align-items:center; text-align:center;
+          transform: translateY(${((1 - badgeIn) * 18).toFixed(1)}px);
+          opacity:${(badgeIn * fadeOut).toFixed(3)};
+        ">
+          <div style="
+            display:inline-flex; align-items:center; gap:12px;
+            padding:12px 28px; border-radius:999px;
+            background:rgba(11, 10, 11, 0.72);
+            border:1.5px solid rgba(244, 237, 229, 0.24);
+            box-shadow: 0 14px 36px rgba(0,0,0,0.55);
+          ">
+            <span style="width:10px; height:10px; border-radius:50%; background:#C22937; box-shadow:0 0 12px rgba(194,41,55,0.95);"></span>
+            ${cat ? `<span style="font-family:'Inter',sans-serif; font-size:20px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:#F4EDE5; opacity:0.82;">${escHtml(cat)}</span><span style="color:rgba(244,237,229,0.35); font-size:20px;">•</span>` : ''}
+            <span style="font-family:'Inter',sans-serif; font-size:24px; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; color:#FFFFFF;">${escHtml(label)}</span>
+          </div>
+        </div>
+      </div>
+    `;
+    // Ken Burns e continuo quadro a quadro -> stateKey muda por frame enquanto ativo
+    return `vpf${activeIdx}:${Math.round(lt * 24)}`;
+  }
+
   const inP = easeOutBack(lt / 0.28);
   const fadeIn = easeOutCubic(lt / 0.18);
   const outStart = Math.max(0.26, dur - 0.22);
@@ -1059,9 +1118,6 @@ function renderVisualPopups(t, mode) {
   let posStyle = `top:${topPx}px; right:46px;`;
   if (side === 'left') posStyle = `top:${topPx}px; left:46px;`;
   else if (side === 'center') posStyle = `top:${mode === 'split' ? 1180 : 1020}px; left:50%; margin-left:-142px;`;
-
-  const cat = active.category || '';
-  const label = active.label || '';
 
   layer.innerHTML = `
     <div style="

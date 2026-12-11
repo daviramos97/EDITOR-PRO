@@ -109,7 +109,7 @@ def _search_wikipedia_pageimage_url(query: str) -> str | None:
         "gsrlimit": "5",
         "prop": "pageimages",
         "piprop": "thumbnail",
-        "pithumbsize": "640",
+        "pithumbsize": "1280",
         "format": "json",
     })
     url = f"https://en.wikipedia.org/w/api.php?{params}"
@@ -168,7 +168,7 @@ def _search_wikimedia_image_url(query: str) -> str | None:
             "gsrlimit": "8",
             "prop": "imageinfo",
             "iiprop": "url|mime|size",
-            "iiurlwidth": "640",
+            "iiurlwidth": "1280",
             "format": "json",
         })
         url = f"https://commons.wikimedia.org/w/api.php?{params}"
@@ -202,8 +202,8 @@ def _search_wikimedia_image_url(query: str) -> str | None:
     return None
 
 
-def _normalize_to_square_jpg(raw_bytes: bytes, dest_jpg: Path, size: int = 512) -> bool:
-    """Converte e recorta centralmente para 512x512 JPG otimizado usando FFmpeg."""
+def _normalize_to_portrait_jpg(raw_bytes: bytes, dest_jpg: Path, width: int = 1080, height: int = 1920) -> bool:
+    """Converte e recorta centralmente para 1080x1920 JPG HD limpo usando FFmpeg (ideal para B-Roll fullscreen)."""
     dest_jpg.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(delete=False, suffix=".img") as tmp:
         tmp.write(raw_bytes)
@@ -212,7 +212,7 @@ def _normalize_to_square_jpg(raw_bytes: bytes, dest_jpg: Path, size: int = 512) 
         cmd = [
             "ffmpeg", "-y",
             "-i", str(tmp_path),
-            "-vf", f"scale={size}:{size}:force_original_aspect_ratio=increase,crop={size}:{size}",
+            "-vf", f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}",
             "-frames:v", "1",
             "-q:v", "3",
             str(dest_jpg),
@@ -272,8 +272,8 @@ def resolve_note_image(slug: str, query: str) -> Path | None:
 
     try:
         raw = _download_bytes(img_url, timeout=10)
-        if _normalize_to_square_jpg(raw, dest_jpg, size=512):
-            print(f"[BibliotecaVisual] + Baixada ({source_name}): {dest_jpg.name}", flush=True)
+        if _normalize_to_portrait_jpg(raw, dest_jpg, width=1080, height=1920):
+            print(f"[BibliotecaVisual] + Baixada HD ({source_name}): {dest_jpg.name}", flush=True)
             return dest_jpg
     except Exception as exc:
         print(f"[BibliotecaVisual] Aviso: falha ao baixar '{slug}': {exc}", flush=True)
@@ -343,9 +343,11 @@ def detect_and_resolve_popups(
     if not words:
         return []
 
-    popup_dur = float(cfg.get("duration_sec", 1.9))
-    min_gap_same = float(cfg.get("min_gap_same_item_sec", 8.0))
-    position_mode = str(cfg.get("position", "side_alternating"))
+    popup_dur = float(cfg.get("duration_sec", 2.6))
+    min_gap_same = float(cfg.get("min_gap_same_item_sec", 10.0))
+    position_mode = str(cfg.get("position", "fullscreen_slow"))
+    kb_from = float(cfg.get("ken_burns_from", 1.02))
+    kb_to = float(cfg.get("ken_burns_to", 1.12))
 
     alias_map, max_ngram = _build_alias_index()
     if not alias_map:
@@ -378,24 +380,36 @@ def detect_and_resolve_popups(
             t_start = max(0.0, float(words[i]["start"]) - 0.06)
             slug = matched_entry["slug"]
 
-            # Evita conflito durante CTA final ou notes_showcase (que ja lista as notas no topo)
+            # Opcao A: graficos ricos (split) e cenas-chave sempre tem prioridade!
+            # No modo fullscreen_slow, o B-Roll entra apenas nas cenas livres (mode=='full' e template 'none'/'generic_full_pill').
             sc = _scene_at(t_start)
+            sc_mode = (sc or {}).get("mode", "full")
             tpl = (sc or {}).get("template", "none")
-            blocked_tpl = tpl in ("cta_outro", "notes_showcase")
+            if position_mode == "fullscreen_slow":
+                allowed = (sc_mode == "full") and (tpl in ("none", "generic_full_pill"))
+            else:
+                allowed = tpl not in ("cta_outro", "notes_showcase")
 
-            if not blocked_tpl and (t_start - last_seen.get(slug, -999.0) >= min_gap_same):
+            if allowed and (t_start - last_seen.get(slug, -999.0) >= min_gap_same):
                 img_path = matched_entry["local_path"] or resolve_note_image(slug, matched_entry["query"])
                 if img_path and img_path.is_file():
-                    hits.append({
-                        "slug": slug,
-                        "label": matched_entry["label"],
-                        "category": matched_entry["category"],
-                        "kind": matched_entry["kind"],
-                        "image_path": str(img_path.resolve()),
-                        "start": round(t_start, 3),
-                        "end": round(min(duration - 0.15, t_start + popup_dur), 3),
-                    })
-                    last_seen[slug] = t_start
+                    sc_end = float((sc or {}).get("end", duration))
+                    max_end = min(duration - 0.15, sc_end - 0.04) if position_mode == "fullscreen_slow" else (duration - 0.15)
+                    t_end = round(min(max_end, t_start + popup_dur), 3)
+                    if t_end - t_start >= 0.70:
+                        hits.append({
+                            "slug": slug,
+                            "label": matched_entry["label"],
+                            "category": matched_entry["category"],
+                            "kind": matched_entry["kind"],
+                            "image_path": str(img_path.resolve()),
+                            "display_mode": position_mode,
+                            "kb_from": kb_from,
+                            "kb_to": kb_to,
+                            "start": round(t_start, 3),
+                            "end": t_end,
+                        })
+                        last_seen[slug] = t_start
             i += max(1, matched_len)
         else:
             i += 1

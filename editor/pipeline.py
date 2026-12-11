@@ -111,10 +111,11 @@ def main():
     parser.add_argument("--force", action="store_true", help="Reprocessar videos ja prontos")
     parser.add_argument("--model", default="small", help="Modelo Whisper (tiny/base/small/medium)")
     parser.add_argument("--workers", type=int, default=6, help="Workers paralelos Chrome")
+    parser.add_argument("--output-dir", default=None, help="Pasta de saida opcional (padrao: Video pronto/)")
     args = parser.parse_args()
 
     raw_dir = find_folder(PROJECT_ROOT, ["Vídeo bruto", "Video bruto"])
-    out_dir = find_folder(PROJECT_ROOT, ["Vídeo pronto", "Video pronto"])
+    out_dir = Path(args.output_dir) if args.output_dir else find_folder(PROJECT_ROOT, ["Vídeo pronto", "Video pronto"])
     out_dir.mkdir(parents=True, exist_ok=True)
 
     style_path = EDITOR_DIR / "estilo.json"

@@ -12,6 +12,7 @@ Editor PRO - Modulo 3: Gerador Inteligente de Storyboard (Gemini IA + Fallback L
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -21,8 +22,8 @@ from asset_resolver import detect_and_resolve_popups
 
 GEMINI_KEY_PATH = Path(r"C:\Users\davir\EditorPRO_Engine\gemini_key.json")
 DEFAULT_GEMINI_MODELS = [
-    "gemini-3.5-flash-lite",
     "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
     "gemini-flash-latest",
 ]
 
@@ -176,24 +177,36 @@ def _call_gemini_json(prompt: str, api_key: str, models: list[str]) -> tuple[dic
         },
     }).encode("utf-8")
 
+    # Prioriza confiabilidade do Diretor de IA: timeout generoso (60s) + retries em 503/timeout
     for model in models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
-        try:
-            with urllib.request.urlopen(req, timeout=14) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            cands = data.get("candidates") or []
-            parts = ((cands[0].get("content") or {}).get("parts") or []) if cands else []
-            txt = "".join(p.get("text", "") for p in parts)
-            parsed = json.loads(_strip_json_fences(txt))
-            if isinstance(parsed, dict) and parsed.get("scenes"):
-                return parsed, model
-        except urllib.error.HTTPError as he:
-            print(f"[Storyboard IA] Gemini {model} HTTP {he.code}, tentando proximo...")
-            if he.code in (400, 401, 403):
-                break
-        except Exception as exc:
-            print(f"[Storyboard IA] Gemini {model} falhou ({exc}), tentando proximo...")
+        for attempt in range(1, 4):
+            req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+            t0 = time.time()
+            try:
+                print(f"[Storyboard IA] Consultando Diretor {model} (tentativa {attempt}/3)...", flush=True)
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                cands = data.get("candidates") or []
+                parts = ((cands[0].get("content") or {}).get("parts") or []) if cands else []
+                txt = "".join(p.get("text", "") for p in parts)
+                parsed = json.loads(_strip_json_fences(txt))
+                if isinstance(parsed, dict) and parsed.get("scenes"):
+                    print(f"[Storyboard IA] Diretor {model} respondeu em {time.time() - t0:.1f}s ({len(parsed['scenes'])} cenas).", flush=True)
+                    return parsed, model
+                print(f"[Storyboard IA] {model} retornou JSON sem cenas, tentando novamente...", flush=True)
+            except urllib.error.HTTPError as he:
+                print(f"[Storyboard IA] {model} HTTP {he.code} (tentativa {attempt}/3)...", flush=True)
+                if he.code in (400, 401, 403):
+                    return None, ""
+                if he.code == 404:
+                    break
+                if attempt < 3:
+                    time.sleep(2.0 * attempt)
+            except Exception as exc:
+                print(f"[Storyboard IA] {model} falhou ({exc}) na tentativa {attempt}/3...", flush=True)
+                if attempt < 3:
+                    time.sleep(2.0 * attempt)
     return None, ""
 
 
@@ -554,23 +567,26 @@ def generate_auto_storyboard(cut_data: dict, style: dict) -> dict:
             sfx.append({"time": t0 + 0.05, "name": "pop", "gain": 0.9})
 
         elif role == "myth":
-            stamp_delay = min(1.8, max(0.8, (t1 - t0) * 0.50))
-            scenes.append({
-                "start": t0, "end": t1,
-                "mode": "full",
-                "zoom_mode": "cut", "zoom": 1.14,
-                "template": "myth_bust",
-                "eyebrow": "",
-                "headline": head,
-                "headline_size": 76,
-                "subheadline": "",
-                "typing": True,
-                "typing_duration": 1.05,
-                "stamp_text": "MITO",
-                "stamp_at": round(stamp_delay, 3),
-            })
-            sfx.append({"time": t0 + 0.08, "name": "typing_macbook", "gain": 1.35})
-            sfx.append({"time": round(t0 + stamp_delay, 3), "name": "slash_myth", "gain": 1.40})
+            # No modo offline, nunca carimbar saudacoes ("fala galera", "eu sou") como MITO!
+            low_txt = b["text"].lower()
+            is_greeting = any(g in low_txt for g in ("fala galera", "oi pessoal", "ola pessoal", "eu sou", "meu nome"))
+            if is_greeting:
+                scenes.append({
+                    "start": t0, "end": t1,
+                    "mode": "full",
+                    "zoom_mode": "push_in", "zoom_from": 1.00, "zoom_to": 1.08,
+                    "template": "brand_badge",
+                    "title": brand_name,
+                    "subtitle": brand.get("badge_subtitle", speaker),
+                })
+                sfx.append({"time": t0 + 0.05, "name": "pop", "gain": 0.85})
+            else:
+                scenes.append({
+                    "start": t0, "end": t1,
+                    "mode": "full",
+                    "zoom_mode": "cut", "zoom": 1.14,
+                    "template": "none",
+                })
 
         elif role == "cta":
             like_at = round((t1 - t0) * 0.42, 3)

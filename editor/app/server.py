@@ -22,7 +22,7 @@ APP_DIR = Path(__file__).resolve().parent
 EDITOR_DIR = APP_DIR.parent
 ROOT_DIR = EDITOR_DIR.parent
 RAW_DIR = ROOT_DIR / "Vídeo bruto"
-OUT_DIR = ROOT_DIR / "Vídeo pronto"
+OUT_DIR = Path(r"C:\Users\davir\EditorPRO_Engine\staging")
 BRAND_DIR = EDITOR_DIR / "assets" / "brand"
 PIPELINE_PY = EDITOR_DIR / "pipeline.py"
 
@@ -99,8 +99,22 @@ def _parse_progress(line: str, current_pct: int, current_stage: str) -> tuple[in
     return current_pct, current_stage
 
 
+def _cleanup_staging() -> None:
+    """Remove previews temporarios antigos para nao ocupar espaco em disco."""
+    if not OUT_DIR.exists():
+        return
+    for p in OUT_DIR.glob("*.mp4"):
+        try:
+            p.unlink(missing_ok=True)
+        except Exception:
+            pass
+
+
 def _run_pipeline_worker(input_path: Path, expected_output: Path) -> None:
-    cmd = [sys.executable, "-u", str(PIPELINE_PY), str(input_path), "--force"]
+    cmd = [
+        sys.executable, "-u", str(PIPELINE_PY),
+        str(input_path), "--force", "--output-dir", str(OUT_DIR),
+    ]
     env = os.environ.copy()
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUNBUFFERED"] = "1"
@@ -231,6 +245,7 @@ def upload():
             return jsonify({"ok": False, "error": f"Falha ao salvar o vídeo: {exc}"}), 500
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    _cleanup_staging()
     expected_out = OUT_DIR / f"{dest_path.stem}_PRONTO.mp4"
 
     with _job_lock:
@@ -294,6 +309,7 @@ def reset():
     with _job_lock:
         if _job["state"] == "running":
             return jsonify({"ok": False, "error": "Edição em andamento."}), 409
+        _cleanup_staging()
         _job["state"] = "idle"
         _job["stage"] = ""
         _job["percent"] = 0

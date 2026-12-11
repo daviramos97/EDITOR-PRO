@@ -68,11 +68,13 @@
   },
   "visual_popups": {
     "enabled": true,
-    "duration_sec": 1.9,
-    "min_gap_same_item_sec": 8.0,
-    "position": "side_alternating",
-    "sfx": "pop",
-    "sfx_gain": 0.45
+    "duration_sec": 2.6,
+    "min_gap_same_item_sec": 10.0,
+    "position": "fullscreen_slow",
+    "ken_burns_from": 1.02,
+    "ken_burns_to": 1.12,
+    "sfx": "whoosh",
+    "sfx_gain": 0.42
   },
   "virtual_background": {
     "enabled": false,
