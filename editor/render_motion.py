@@ -170,6 +170,8 @@ def render_and_composite(
                 if sub_items:
                     item["items"] = sub_items
                     resolved_popups.append(item)
+            elif item.get("display_mode") == "broll_video" and item.get("video_path") and Path(item["video_path"]).is_file():
+                resolved_popups.append(item)
             else:
                 img_p = item.get("image_path")
                 if img_p and Path(img_p).is_file():

@@ -54,7 +54,7 @@
     {"slug": "ambar", "label": "Âmbar", "category": "Resinoso", "aliases": ["ambar", "ambar cinzento", "ambergris", "amber"], "query": "Baltic amber resin stone"},
     {"slug": "ambroxan", "label": "Ambroxan", "category": "Âmbar", "aliases": ["ambroxan", "ambrox"], "query": "ambergris natural sea resin"},
     {"slug": "almiscar", "label": "Almíscar", "category": "Musk", "aliases": ["almiscar", "musk", "almiscar branco", "white musk"], "query": "white cotton flower soft musk"},
-    {"slug": "incenso", "label": "Incenso", "category": "Resinoso", "aliases": ["incenso", "olibano", "frankincense"], "query": "Boswellia sacra frankincense resin"},
+    {"slug": "incenso", "label": "Incenso", "category": "Resinoso", "aliases": ["incenso", "olibano", "frankincense"], "query": "incense smoke frankincense"},
     {"slug": "mirra", "label": "Mirra", "category": "Resinoso", "aliases": ["mirra", "myrrh"], "query": "Commiphora myrrha myrrh resin"},
     {"slug": "benjoim", "label": "Benjoim", "category": "Resinoso", "aliases": ["benjoim", "benzoin"], "query": "benzoin resin Styrax"},
     {"slug": "labdano", "label": "Lábdano", "category": "Resinoso", "aliases": ["labdano", "ladano", "labdanum", "cistus"], "query": "Cistus ladanifer rockrose flower"},

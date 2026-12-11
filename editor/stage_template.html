@@ -1039,7 +1039,7 @@ function renderVisualPopups(t, mode) {
   let activeIdx = -1;
   for (let i = 0; i < list.length; i++) {
     const p = list[i];
-    const hasMedia = Boolean(p.image_url) || (Array.isArray(p.items) && p.items.length > 0);
+    const hasMedia = Boolean(p.image_url) || (Array.isArray(p.items) && p.items.length > 0) || (p.display_mode === 'broll_video');
     if (t >= p.start && t <= p.end && hasMedia) {
       active = p;
       activeIdx = i;
@@ -1124,6 +1124,44 @@ function renderVisualPopups(t, mode) {
       </div>
     `;
     return `vpt${activeIdx}:${Math.round(lt * 24)}`;
+  }
+
+  // MODO VIDEO B-ROLL REAL HD (o video em movimento ja roda no base_framed.mp4 via FFmpeg; aqui desenhamos so vinheta + rotulo editorial!)
+  if (displayMode === 'broll_video') {
+    const fadeIn = easeOutCubic(lt / 0.24);
+    const outStart = Math.max(0.28, dur - 0.24);
+    const fadeOut = lt > outStart ? 1 - easeOutCubic((lt - outStart) / 0.24) : 1.0;
+    const op = clamp01(fadeIn * fadeOut);
+    const badgeIn = easeOutCubic((lt - 0.06) / 0.26);
+
+    layer.innerHTML = `
+      <div style="position:absolute; inset:0; width:1080px; height:1920px; pointer-events:none; opacity:${op.toFixed(3)};">
+        <div style="
+          position:absolute; inset:0;
+          background:linear-gradient(180deg, rgba(11,10,11,0.68) 0%, rgba(11,10,11,0.06) 24%, rgba(11,10,11,0.06) 66%, rgba(11,10,11,0.78) 100%);
+        "></div>
+        <div style="
+          position:absolute; top:195px; left:64px; right:64px;
+          display:flex; flex-direction:column; align-items:center; text-align:center;
+          transform: translateY(${((1 - badgeIn) * 18).toFixed(1)}px);
+          opacity:${(badgeIn * fadeOut).toFixed(3)};
+        ">
+          <div style="
+            display:inline-flex; align-items:center; gap:12px;
+            padding:12px 28px; border-radius:999px;
+            background:rgba(11, 10, 11, 0.72);
+            border:1.5px solid rgba(244, 237, 229, 0.24);
+            box-shadow: 0 14px 36px rgba(0,0,0,0.55);
+          ">
+            <span style="width:10px; height:10px; border-radius:50%; background:#C22937; box-shadow:0 0 12px rgba(194,41,55,0.95);"></span>
+            ${cat ? `<span style="font-family:'Inter',sans-serif; font-size:20px; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:#F4EDE5; opacity:0.82;">${escHtml(cat)}</span><span style="color:rgba(244,237,229,0.35); font-size:20px;">•</span>` : ''}
+            <span style="font-family:'Inter',sans-serif; font-size:24px; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; color:#FFFFFF;">${escHtml(label)}</span>
+          </div>
+        </div>
+      </div>
+    `;
+    const inAnim = lt < 0.34 || lt > outStart - 0.04;
+    return inAnim ? `vbv${activeIdx}:${Math.round(lt * 24)}` : `vbv${activeIdx}:S`;
   }
 
   // MODO B-ROLL FULLSCREEN SLOW (1080x1920 com movimento Ken Burns continuo + vinheta + rotulo editorial)

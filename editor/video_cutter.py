@@ -311,4 +311,45 @@ def build_framed_base_video(cut_video_path: Path, storyboard: dict, work_dir: Pa
         "-c:v", "libx264", "-preset", "ultrafast", "-crf", "15", "-pix_fmt", "yuv420p",
         "-an", str(framed_path),
     ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    # Sobrepoe videos B-Roll reais em HD (display_mode == 'broll_video') com crossfade suave via FFmpeg!
+    broll_vids = [
+        p for p in (storyboard.get("visual_popups") or [])
+        if p.get("display_mode") == "broll_video" and p.get("video_path") and Path(p["video_path"]).is_file()
+    ]
+    if broll_vids:
+        broll_out = work_dir / "base_framed_broll.mp4"
+        cmd = ["ffmpeg", "-y", "-i", str(framed_path)]
+        bf_lines = []
+        prev = "[0:v]"
+        for k, bv in enumerate(broll_vids):
+            cmd.extend(["-stream_loop", "-1", "-i", str(bv["video_path"])])
+            st = float(bv["start"])
+            en = float(bv["end"])
+            dur = max(0.5, en - st)
+            fd = min(0.22, dur / 4.0)
+            in_idx = k + 1
+            bf_lines.append(
+                f"[{in_idx}:v]trim=duration={dur:.3f},setpts=PTS-STARTPTS,"
+                f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps},"
+                f"format=yuva420p,"
+                f"fade=t=in:st=0:d={fd:.3f}:alpha=1,"
+                f"fade=t=out:st={max(0.0, dur - fd):.3f}:d={fd:.3f}:alpha=1,"
+                f"setpts=PTS+{st:.3f}/TB[bv{k}]"
+            )
+            nxt = f"[bm{k}]"
+            bf_lines.append(f"{prev}[bv{k}]overlay=0:0:enable='between(t,{st:.3f},{en:.3f})':eof_action=pass{nxt}")
+            prev = nxt
+        bf_script = work_dir / "broll_videos.ffscript"
+        bf_script.write_text(";\n".join(bf_lines), encoding="utf-8")
+        cmd.extend([
+            "-/filter_complex", str(bf_script),
+            "-map", prev,
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "15", "-pix_fmt", "yuv420p",
+            "-an", str(broll_out),
+        ])
+        print(f"[VideoCutter] Compondo {len(broll_vids)} video(s) B-Roll HD com crossfade...", flush=True)
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        framed_path = broll_out
+
     return framed_path

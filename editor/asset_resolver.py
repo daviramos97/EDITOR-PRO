@@ -30,6 +30,7 @@ PERFUMES_CATALOG_PATH = EDITOR_DIR / "perfumes_catalogo.json"
 LIBRARY_ROOT = PROJECT_ROOT / "Biblioteca Visual"
 NOTES_DIR = LIBRARY_ROOT / "notas"
 PERFUMES_DIR = LIBRARY_ROOT / "perfumes"
+VIDEOS_DIR = LIBRARY_ROOT / "videos"
 PEXELS_KEY_PATH = Path(r"C:\Users\davir\EditorPRO_Engine\pexels_key.json")
 PIXABAY_KEY_PATH = Path(r"C:\Users\davir\EditorPRO_Engine\pixabay_key.json")
 GOOGLE_SEARCH_KEY_PATH = Path(r"C:\Users\davir\EditorPRO_Engine\google_search_key.json")
@@ -49,6 +50,7 @@ def normalize_text(text: str) -> str:
 def ensure_library_folders() -> tuple[Path, Path]:
     NOTES_DIR.mkdir(parents=True, exist_ok=True)
     PERFUMES_DIR.mkdir(parents=True, exist_ok=True)
+    VIDEOS_DIR.mkdir(parents=True, exist_ok=True)
     return NOTES_DIR, PERFUMES_DIR
 
 
@@ -135,6 +137,104 @@ def _search_google_images(query: str, api_key: str, cx: str, limit: int = 8) -> 
     return out
 
 
+def _search_pixabay_video_url(query: str, api_key: str) -> str | None:
+    """Busca video B-Roll real em HD na Pixabay Videos API verificando relevancia real nas tags."""
+    generic_words = {
+        "wood", "bark", "texture", "fruit", "citrus", "root", "leaves", "flower", "flowers",
+        "resin", "pieces", "close", "up", "fresh", "dried", "green", "red", "white", "dark",
+        "bottle", "perfume", "oil", "branch", "plant", "herb", "spice", "beans", "pods", "nuts",
+    }
+    tokens = [t for t in re.sub(r"[^a-zA-Z\s]", " ", query).split() if len(t) >= 3]
+    key_tokens = [t.lower() for t in tokens if t.lower() not in generic_words]
+    if not key_tokens:
+        key_tokens = [t.lower() for t in tokens[:2]]
+
+    candidates = []
+    if len(key_tokens) >= 2:
+        candidates.append(" ".join(key_tokens[:2]))
+    if key_tokens:
+        candidates.append(key_tokens[0])
+    if len(key_tokens) >= 2:
+        candidates.append(key_tokens[-1])
+
+    seen = set()
+    for q in candidates:
+        if not q or q in seen:
+            continue
+        seen.add(q)
+        params = urllib.parse.urlencode({
+            "key": api_key,
+            "q": q[:95],
+            "video_type": "film",
+            "safesearch": "true",
+            "per_page": "6",
+        })
+        url = f"https://pixabay.com/api/videos/?{params}"
+        try:
+            data = _http_get_json(url, timeout=8)
+        except Exception:
+            continue
+        for hit in data.get("hits") or []:
+            tags_low = (hit.get("tags") or "").lower()
+            # Exige que pelo menos 1 palavra-chave real da nota esteja nas tags do video!
+            if key_tokens and not any(kt in tags_low for kt in key_tokens):
+                continue
+            vids = hit.get("videos") or {}
+            for tier in ("medium", "small", "large"):
+                info = vids.get(tier) or {}
+                u = info.get("url")
+                if u:
+                    return str(u)
+    return None
+
+
+def resolve_note_video(slug: str, query: str) -> Path | None:
+    """Retorna video B-Roll local em Biblioteca Visual/videos/ ou baixa da Pixabay e normaliza para 1080x1920@24fps."""
+    ensure_library_folders()
+    dest_mp4 = VIDEOS_DIR / f"{slug}.mp4"
+    if dest_mp4.is_file() and dest_mp4.stat().st_size > 20_000:
+        return dest_mp4
+
+    px_key = _load_pixabay_key()
+    if not px_key:
+        return None
+
+    vid_url = _search_pixabay_video_url(query, px_key)
+    if not vid_url:
+        return None
+
+    tmp_path = None
+    try:
+        raw = _download_bytes(vid_url, timeout=20)
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as tmp:
+            tmp.write(raw)
+            tmp_path = Path(tmp.name)
+
+        # Normaliza para 1080x1920 @ 24fps, max 5.0s, sem audio (-an), contraste editorial
+        cmd = [
+            "ffmpeg", "-y",
+            "-i", str(tmp_path),
+            "-t", "5.0",
+            "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=24,eq=contrast=1.05:brightness=-0.04:saturation=1.06",
+            "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p",
+            "-an",
+            str(dest_mp4),
+        ]
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45)
+        if res.returncode == 0 and dest_mp4.is_file() and dest_mp4.stat().st_size > 20_000:
+            print(f"[BibliotecaVisual] + Video B-Roll HD (Pixabay): videos/{dest_mp4.name}", flush=True)
+            return dest_mp4
+    except Exception as exc:
+        print(f"[BibliotecaVisual] Aviso video B-Roll '{slug}': {exc}", flush=True)
+    finally:
+        if tmp_path:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except Exception:
+                pass
+    return None
+
+
 def _search_pixabay_images(query: str, api_key: str, limit: int = 8, vertical: bool = False) -> list[dict[str, str]]:
     """Busca fotos editoriais HD gratuitas na Pixabay API."""
     params = urllib.parse.urlencode({
@@ -162,6 +262,54 @@ def _search_pixabay_images(query: str, api_key: str, limit: int = 8, vertical: b
         if len(out) >= limit:
             break
     return out
+
+
+
+def resolve_note_video(slug: str, query: str) -> Path | None:
+    """Retorna video B-Roll local em Biblioteca Visual/videos/ ou baixa da Pixabay e normaliza para 1080x1920@24fps."""
+    ensure_library_folders()
+    dest_mp4 = VIDEOS_DIR / f"{slug}.mp4"
+    if dest_mp4.is_file() and dest_mp4.stat().st_size > 20_000:
+        return dest_mp4
+
+    px_key = _load_pixabay_key()
+    if not px_key:
+        return None
+
+    vid_url = _search_pixabay_video_url(query, px_key)
+    if not vid_url:
+        return None
+
+    tmp_path = None
+    try:
+        raw = _download_bytes(vid_url, timeout=20)
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as tmp:
+            tmp.write(raw)
+            tmp_path = Path(tmp.name)
+
+        # Normaliza para 1080x1920 @ 24fps, max 5.0s, sem audio (-an), contraste editorial
+        cmd = [
+            "ffmpeg", "-y",
+            "-i", str(tmp_path),
+            "-t", "5.0",
+            "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=24,eq=contrast=1.05:brightness=-0.04:saturation=1.06",
+            "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p",
+            "-an",
+            str(dest_mp4),
+        ]
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45)
+        if res.returncode == 0 and dest_mp4.is_file() and dest_mp4.stat().st_size > 20_000:
+            print(f"[BibliotecaVisual] + Video B-Roll HD (Pixabay): videos/{dest_mp4.name}", flush=True)
+            return dest_mp4
+    except Exception as exc:
+        print(f"[BibliotecaVisual] Aviso video B-Roll '{slug}': {exc}", flush=True)
+    finally:
+        if tmp_path:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except Exception:
+                pass
+    return None
 
 
 def _http_get_json(url: str, headers: dict[str, str] | None = None, timeout: int = 8) -> dict[str, Any]:
@@ -348,6 +496,54 @@ def _search_openverse_images(query: str, limit: int = 8) -> list[dict[str, str]]
         if len(out) >= limit:
             break
     return out
+
+
+
+def resolve_note_video(slug: str, query: str) -> Path | None:
+    """Retorna video B-Roll local em Biblioteca Visual/videos/ ou baixa da Pixabay e normaliza para 1080x1920@24fps."""
+    ensure_library_folders()
+    dest_mp4 = VIDEOS_DIR / f"{slug}.mp4"
+    if dest_mp4.is_file() and dest_mp4.stat().st_size > 20_000:
+        return dest_mp4
+
+    px_key = _load_pixabay_key()
+    if not px_key:
+        return None
+
+    vid_url = _search_pixabay_video_url(query, px_key)
+    if not vid_url:
+        return None
+
+    tmp_path = None
+    try:
+        raw = _download_bytes(vid_url, timeout=20)
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as tmp:
+            tmp.write(raw)
+            tmp_path = Path(tmp.name)
+
+        # Normaliza para 1080x1920 @ 24fps, max 5.0s, sem audio (-an), contraste editorial
+        cmd = [
+            "ffmpeg", "-y",
+            "-i", str(tmp_path),
+            "-t", "5.0",
+            "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=24,eq=contrast=1.05:brightness=-0.04:saturation=1.06",
+            "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p",
+            "-an",
+            str(dest_mp4),
+        ]
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45)
+        if res.returncode == 0 and dest_mp4.is_file() and dest_mp4.stat().st_size > 20_000:
+            print(f"[BibliotecaVisual] + Video B-Roll HD (Pixabay): videos/{dest_mp4.name}", flush=True)
+            return dest_mp4
+    except Exception as exc:
+        print(f"[BibliotecaVisual] Aviso video B-Roll '{slug}': {exc}", flush=True)
+    finally:
+        if tmp_path:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except Exception:
+                pass
+    return None
 
 
 def search_online_images(query: str, limit: int = 8) -> list[dict[str, str]]:
@@ -776,7 +972,15 @@ def detect_and_resolve_popups(
                     "items": items,
                 })
             else:
-                grouped.append(cluster[0])
+                single = dict(cluster[0])
+                # Para notas individuais em tela cheia, tenta promover para Video B-Roll real do Pixabay!
+                if single.get("kind") == "note" and single.get("display_mode") == "fullscreen_slow":
+                    q_vid = alias_map.get(normalize_text(single["label"]), {}).get("query", single["label"])
+                    vid_p = resolve_note_video(single["slug"], q_vid)
+                    if vid_p and vid_p.is_file():
+                        single["display_mode"] = "broll_video"
+                        single["video_path"] = str(vid_p.resolve())
+                grouped.append(single)
             idx = j
 
         # Garante zero sobreposicao entre blocos consecutivos
