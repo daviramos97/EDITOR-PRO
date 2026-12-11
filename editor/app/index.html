@@ -513,6 +513,136 @@
     background: rgba(194, 41, 55, 0.62);
   }
 
+  /* ---- NAV TABS & VISUAL LIBRARY ---- */
+  .nav-tabs {
+    display: inline-flex;
+    gap: 6px;
+    padding: 5px;
+    border-radius: 999px;
+    background: rgba(244, 237, 229, 0.05);
+    border: 1px solid var(--border);
+  }
+  .nav-tab {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .nav-tab.active {
+    background: rgba(135, 8, 18, 0.45);
+    color: #FFFFFF;
+    box-shadow: 0 4px 14px rgba(135, 8, 18, 0.35);
+  }
+  .nav-tab:hover:not(.active) { color: var(--cream); }
+
+  .lib-form {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .lib-select {
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: rgba(244, 237, 229, 0.05);
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+  }
+  .lib-select option { background: #161314; color: #FFFFFF; }
+  .lib-drop {
+    border: 1.5px dashed rgba(244, 237, 229, 0.20);
+    border-radius: 14px;
+    padding: 16px;
+    text-align: center;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--muted);
+    background: rgba(244, 237, 229, 0.02);
+    transition: all 0.18s ease;
+  }
+  .lib-drop:hover, .lib-drop.dragover {
+    border-color: var(--bordeaux-lit);
+    background: rgba(135, 8, 18, 0.12);
+    color: #FFFFFF;
+  }
+  .lib-section-title {
+    margin-top: 22px;
+    margin-bottom: 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+  .lib-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  .lib-item {
+    border-radius: 14px;
+    overflow: hidden;
+    background: rgba(244, 237, 229, 0.03);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+  }
+  .lib-item img {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    display: block;
+    background: #0B0A0B;
+  }
+  .lib-item-foot {
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .lib-item-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--cream);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lib-actions {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .lib-mini-btn {
+    border: 1px solid rgba(244, 237, 229, 0.16);
+    background: rgba(244, 237, 229, 0.05);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 7px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .lib-mini-btn:hover { color: #FFFFFF; border-color: var(--bordeaux-lit); background: rgba(135, 8, 18, 0.4); }
+  .lib-empty {
+    font-size: 12.5px;
+    color: var(--slate);
+    padding: 12px 0;
+    text-align: center;
+  }
+
   /* ---- ERROR ---- */
   .error-box {
     margin-top: 16px;
@@ -541,7 +671,12 @@
       <p>Selecione o vídeo bruto — o Diretor de IA cuida do roteiro, fotos e legendas.</p>
     </div>
 
-    <div class="card">
+    <div class="nav-tabs" role="tablist">
+      <button id="tab-editor" class="nav-tab active" type="button">Editar vídeo</button>
+      <button id="tab-library" class="nav-tab" type="button">Biblioteca Visual</button>
+    </div>
+
+    <div id="panel-editor" class="card">
       <!-- STATE 1: UPLOAD -->
       <div id="view-upload">
         <div id="dropzone" class="dropzone">
@@ -664,6 +799,40 @@
         <div id="err-detail" class="error-box"></div>
         <button id="btn-retry" class="btn-secondary" type="button" style="margin-top:18px;">Tentar novamente</button>
       </div>
+    </div>
+
+    <!-- PANEL 2: VISUAL LIBRARY -->
+    <div id="panel-library" class="card hidden">
+      <div style="font-size:16px;font-weight:700;color:#FFFFFF;margin-bottom:4px;">Biblioteca Visual de Perfumaria</div>
+      <div style="font-size:12.5px;color:var(--muted);margin-bottom:16px;">
+        Suas fotos aqui têm prioridade máxima nos B-Rolls e Trípticos (nunca são sobrescritas pela busca automática).
+      </div>
+
+      <div class="lib-form">
+        <select id="lib-kind" class="lib-select">
+          <option value="notas">Nota olfativa</option>
+          <option value="perfumes">Perfume (frasco)</option>
+        </select>
+        <input id="lib-name" class="field-input" type="text" placeholder="Nome (ex.: Cedro, Sauvage Elixir...)" />
+      </div>
+
+      <div id="lib-drop" class="lib-drop">
+        <span id="lib-drop-label">Arraste uma imagem JPG/PNG aqui ou clique para escolher</span>
+        <input id="lib-file" type="file" accept=".jpg,.jpeg,.png,.webp,image/*" class="hidden" />
+      </div>
+      <div id="lib-msg" class="error-box hidden" style="margin-top:10px;"></div>
+
+      <div class="lib-section-title">
+        <span>Notas Olfativas</span>
+        <span id="lib-notas-count">0</span>
+      </div>
+      <div id="lib-notas-grid" class="lib-grid"></div>
+
+      <div class="lib-section-title">
+        <span>Perfumes (Frascos)</span>
+        <span id="lib-perfumes-count">0</span>
+      </div>
+      <div id="lib-perfumes-grid" class="lib-grid"></div>
     </div>
 
     <div class="footer">100% local • 1080×1920 • 1,3× • -14 LUFS • Só baixa para o seu PC quando você clicar em Baixar</div>
@@ -961,6 +1130,103 @@ checkStatus().then(() => {
   fetch('/status').then(r => r.json()).then(d => {
     if (d.state === 'running') startPolling();
   }).catch(() => {});
+});
+
+// ---- VISUAL LIBRARY TAB ----
+function switchTab(tab) {
+  const isLib = tab === 'library';
+  $('tab-editor').classList.toggle('active', !isLib);
+  $('tab-library').classList.toggle('active', isLib);
+  $('panel-editor').classList.toggle('hidden', isLib);
+  $('panel-library').classList.toggle('hidden', !isLib);
+  if (isLib) loadLibrary();
+}
+$('tab-editor').addEventListener('click', () => switchTab('editor'));
+$('tab-library').addEventListener('click', () => switchTab('library'));
+
+function renderLibGrid(elId, countId, items, emptyText) {
+  $(countId).textContent = items.length;
+  const grid = $(elId);
+  if (!items.length) {
+    grid.innerHTML = `<div class="lib-empty" style="grid-column:1/-1;">${emptyText}</div>`;
+    return;
+  }
+  grid.innerHTML = items.map((it) => `
+    <div class="lib-item">
+      <img src="${it.url}" alt="${it.label}" loading="lazy" />
+      <div class="lib-item-foot">
+        <span class="lib-item-name" title="${it.label}">${it.label}</span>
+        <div class="lib-actions">
+          <button class="lib-mini-btn" type="button" data-replace-kind="${it.kind}" data-replace-name="${it.label}">Trocar</button>
+          <button class="lib-mini-btn" type="button" data-del-kind="${it.kind}" data-del-file="${encodeURIComponent(it.filename)}" title="Remover">×</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  grid.querySelectorAll('[data-replace-kind]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      $('lib-kind').value = btn.getAttribute('data-replace-kind');
+      $('lib-name').value = btn.getAttribute('data-replace-name');
+      $('lib-file').click();
+    });
+  });
+  grid.querySelectorAll('[data-del-file]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const k = btn.getAttribute('data-del-kind');
+      const f = btn.getAttribute('data-del-file');
+      await fetch(`/api/library/${k}/${f}`, { method: 'DELETE' });
+      loadLibrary();
+    });
+  });
+}
+
+async function loadLibrary() {
+  try {
+    const res = await fetch('/api/library');
+    const data = await res.json();
+    if (!data.ok) return;
+    renderLibGrid('lib-notas-grid', 'lib-notas-count', data.notas || [], 'Nenhuma nota baixada ainda.');
+    renderLibGrid('lib-perfumes-grid', 'lib-perfumes-count', data.perfumes || [], 'Arraste fotos de frascos aqui para aparecerem quando você citar o perfume.');
+  } catch {}
+}
+
+async function uploadLibraryFile(file) {
+  if (!file) return;
+  $('lib-msg').classList.add('hidden');
+  const form = new FormData();
+  form.append('kind', $('lib-kind').value);
+  form.append('name', $('lib-name').value.trim() || file.name.replace(/\.[^.]+$/, ''));
+  form.append('file', file);
+  $('lib-drop-label').textContent = 'Salvando imagem...';
+  try {
+    const res = await fetch('/api/library/upload', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      $('lib-msg').textContent = data.error || 'Erro ao enviar imagem.';
+      $('lib-msg').classList.remove('hidden');
+    } else {
+      $('lib-name').value = '';
+      loadLibrary();
+    }
+  } catch {
+    $('lib-msg').textContent = 'Falha de conexão com o servidor local.';
+    $('lib-msg').classList.remove('hidden');
+  } finally {
+    $('lib-drop-label').textContent = 'Arraste uma imagem JPG/PNG aqui ou clique para escolher';
+    $('lib-file').value = '';
+  }
+}
+
+const libDrop = $('lib-drop');
+libDrop.addEventListener('click', () => $('lib-file').click());
+$('lib-file').addEventListener('change', (e) => {
+  if (e.target.files && e.target.files[0]) uploadLibraryFile(e.target.files[0]);
+});
+['dragenter', 'dragover'].forEach((ev) => libDrop.addEventListener(ev, (e) => { e.preventDefault(); libDrop.classList.add('dragover'); }));
+['dragleave', 'drop'].forEach((ev) => libDrop.addEventListener(ev, (e) => { e.preventDefault(); libDrop.classList.remove('dragover'); }));
+libDrop.addEventListener('drop', (e) => {
+  if (e.dataTransfer.files && e.dataTransfer.files[0]) uploadLibraryFile(e.dataTransfer.files[0]);
 });
 </script>
 </body>

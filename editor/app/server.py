@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import webbrowser
 from collections import deque
 from pathlib import Path
@@ -27,9 +28,11 @@ RAW_DIR = ROOT_DIR / "Vídeo bruto"
 OUT_DIR = Path(r"C:\Users\davir\EditorPRO_Engine\staging")
 WORK_ROOT = Path(r"C:\Users\davir\EditorPRO_Engine\work")
 BRAND_DIR = EDITOR_DIR / "assets" / "brand"
+LIBRARY_DIR = ROOT_DIR / "Biblioteca Visual"
 PIPELINE_PY = EDITOR_DIR / "pipeline.py"
 
 ALLOWED_EXTS = {".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm"}
+ALLOWED_IMG_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("EDITOR_PRO_PORT", "8765"))
 
@@ -502,6 +505,110 @@ def download_cover(filename: str):
         as_attachment=True,
         download_name=target.name,
     )
+
+
+def _slugify(name: str) -> str:
+    s = unicodedata.normalize("NFKD", (name or "").strip())
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = re.sub(r"[^a-zA-Z0-9]+", "_", s.lower()).strip("_")
+    return s[:64]
+
+
+def _library_folder(kind: str) -> Path:
+    if kind not in ("notas", "perfumes"):
+        abort(400)
+    folder = LIBRARY_DIR / kind
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+@app.route("/api/library")
+def list_library():
+    result: dict[str, list[dict[str, Any]]] = {"notas": [], "perfumes": []}
+    for kind in ("notas", "perfumes"):
+        folder = _library_folder(kind)
+        items = []
+        for p in sorted(folder.iterdir(), key=lambda x: x.name.lower()):
+            if not p.is_file() or p.suffix.lower() not in ALLOWED_IMG_EXTS:
+                continue
+            label = re.sub(r"[_-]+", " ", p.stem).strip().title()
+            items.append({
+                "kind": kind,
+                "slug": p.stem,
+                "label": label,
+                "filename": p.name,
+                "size_kb": max(1, round(p.stat().st_size / 1024)),
+                "url": f"/library/{kind}/{p.name}?v={int(p.stat().st_mtime)}",
+            })
+        result[kind] = items
+    return jsonify({"ok": True, **result})
+
+
+@app.route("/library/<kind>/<path:filename>")
+def serve_library_image(kind: str, filename: str):
+    folder = _library_folder(kind)
+    clean = Path(filename).name
+    target = (folder / clean).resolve()
+    if target.parent != folder.resolve() or not target.is_file():
+        abort(404)
+    return send_file(target)
+
+
+@app.route("/api/library/upload", methods=["POST"])
+def upload_library_image():
+    kind = (request.form.get("kind") or "notas").strip().lower()
+    if kind not in ("notas", "perfumes"):
+        return jsonify({"ok": False, "error": "Categoria inválida (use notas ou perfumes)."}), 400
+
+    file = request.files.get("file")
+    if not file or not file.filename:
+        return jsonify({"ok": False, "error": "Selecione uma imagem JPG, PNG ou WebP."}), 400
+
+    ext = Path(file.filename).suffix.lower()
+    if ext not in ALLOWED_IMG_EXTS:
+        return jsonify({"ok": False, "error": f"Formato '{ext}' não suportado. Use JPG, PNG ou WebP."}), 400
+
+    raw_name = (request.form.get("name") or Path(file.filename).stem).strip()
+    slug = _slugify(raw_name)
+    if not slug:
+        return jsonify({"ok": False, "error": "Informe um nome válido para o elemento."}), 400
+
+    folder = _library_folder(kind)
+    # Remove outras extensoes antigas do mesmo slug para nao haver duplicata
+    for old_ext in ALLOWED_IMG_EXTS:
+        old_p = folder / f"{slug}{old_ext}"
+        if old_p.exists():
+            try:
+                old_p.unlink()
+            except Exception:
+                pass
+
+    dest = folder / f"{slug}{ext}"
+    try:
+        file.save(str(dest))
+    except Exception as exc:
+        return jsonify({"ok": False, "error": f"Falha ao salvar imagem: {exc}"}), 500
+
+    return jsonify({
+        "ok": True,
+        "kind": kind,
+        "slug": slug,
+        "filename": dest.name,
+    })
+
+
+@app.route("/api/library/<kind>/<path:filename>", methods=["DELETE"])
+def delete_library_image(kind: str, filename: str):
+    folder = _library_folder(kind)
+    clean = Path(filename).name
+    target = (folder / clean).resolve()
+    if target.parent != folder.resolve() or not target.is_file():
+        return jsonify({"ok": False, "error": "Arquivo não encontrado."}), 404
+    try:
+        target.unlink()
+    except Exception as exc:
+        return jsonify({"ok": False, "error": f"Não foi possível remover: {exc}"}), 500
+    return jsonify({"ok": True})
 
 
 @app.route("/reset", methods=["POST"])
