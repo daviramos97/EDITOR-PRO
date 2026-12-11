@@ -967,9 +967,20 @@
       </div>
       <div id="picker-status" style="font-size:12.5px;color:var(--muted);margin-bottom:10px;"></div>
       <div id="picker-grid" class="modal-grid"></div>
+      <div style="
+        margin-top:14px; padding:12px 14px; border-radius:12px;
+        background:rgba(135, 8, 18, 0.14); border:1px dashed rgba(194, 41, 55, 0.55);
+        display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+      ">
+        <div style="font-size:12px; color:var(--cream); line-height:1.4;">
+          <strong>Quer escolher no Google Imagens?</strong><br/>
+          <span style="color:var(--muted);">Abra lá, clique com botão direito → <b>Copiar imagem</b> e aperte <b>Ctrl+V</b> aqui!</span>
+        </div>
+        <a id="btn-google-imgs" class="btn-cover-dl" href="#" target="_blank" rel="noopener">Abrir no Google Imagens</a>
+      </div>
       <div class="modal-foot">
         <button id="btn-picker-local" class="btn-text" type="button">Ou subir arquivo do computador...</button>
-        <span style="font-size:11.5px;color:var(--slate);">Clique na foto para substituir</span>
+        <span style="font-size:11.5px;color:var(--slate);">Clique na foto ou cole com Ctrl+V</span>
       </div>
     </div>
   </div>
@@ -1414,10 +1425,16 @@ libDrop.addEventListener('drop', (e) => {
 // ---- ONLINE PHOTO PICKER MODAL ----
 let pickerTarget = { kind: 'notas', name: '' };
 
+function updateGoogleLink(query, kind) {
+  const q = kind === 'perfumes' ? `${query} perfume frasco` : query;
+  $('btn-google-imgs').href = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`;
+}
+
 function openPhotoPicker(kind, name) {
   pickerTarget = { kind, name };
   $('picker-title').textContent = `Trocar foto: ${name}`;
   $('picker-query').value = name;
+  updateGoogleLink(name, kind);
   $('picker-modal').classList.remove('hidden');
   runPhotoSearch(name, kind);
 }
@@ -1469,8 +1486,44 @@ async function runPhotoSearch(query, kind) {
 
 $('btn-close-picker').addEventListener('click', closePhotoPicker);
 $('picker-modal').addEventListener('click', (e) => { if (e.target === $('picker-modal')) closePhotoPicker(); });
-$('btn-run-search').addEventListener('click', () => runPhotoSearch($('picker-query').value.trim(), pickerTarget.kind));
-$('picker-query').addEventListener('keydown', (e) => { if (e.key === 'Enter') runPhotoSearch($('picker-query').value.trim(), pickerTarget.kind); });
+$('btn-run-search').addEventListener('click', () => {
+  const q = $('picker-query').value.trim();
+  updateGoogleLink(q, pickerTarget.kind);
+  runPhotoSearch(q, pickerTarget.kind);
+});
+$('picker-query').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const q = $('picker-query').value.trim();
+    updateGoogleLink(q, pickerTarget.kind);
+    runPhotoSearch(q, pickerTarget.kind);
+  }
+});
+// Permite colar qualquer foto copiada do Google Imagens com Ctrl+V direto no modal!
+document.addEventListener('paste', async (e) => {
+  if ($('picker-modal').classList.contains('hidden')) return;
+  const items = (e.clipboardData && e.clipboardData.items) || [];
+  for (const item of items) {
+    if (item.type && item.type.startsWith('image/')) {
+      e.preventDefault();
+      const file = item.getAsFile();
+      if (!file) return;
+      $('picker-status').textContent = 'Salvando imagem colada (Ctrl+V)...';
+      const form = new FormData();
+      form.append('kind', pickerTarget.kind);
+      form.append('name', pickerTarget.name);
+      form.append('file', file, `${pickerTarget.name}.png`);
+      const res = await fetch('/api/library/upload', { method: 'POST', body: form });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        closePhotoPicker();
+        loadLibrary();
+      } else {
+        $('picker-status').textContent = data.error || 'Erro ao salvar imagem colada.';
+      }
+      return;
+    }
+  }
+});
 $('btn-picker-local').addEventListener('click', () => {
   closePhotoPicker();
   $('lib-kind').value = pickerTarget.kind;

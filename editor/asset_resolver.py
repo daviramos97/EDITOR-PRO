@@ -343,12 +343,17 @@ def download_and_save_url(url: str, dest_jpg: Path, portrait: bool = True) -> bo
 
 
 def resolve_note_image(slug: str, query: str, kind: str = "note") -> Path | None:
-    """Retorna imagem local existente ou baixa e salva em cache permanente."""
+    """Retorna imagem local existente ou (para notas botanicas) baixa e salva em cache permanente.
+    Perfumes comerciais usam apenas fotos oficiais salvas pelo usuario em Biblioteca Visual/perfumes/
+    (evita fotos aleatorias da Wikipedia).
+    """
     ensure_library_folders()
     target_dir = PERFUMES_DIR if kind == "perfume" else NOTES_DIR
     existing = _find_local_asset(target_dir, slug)
     if existing:
         return existing
+    if kind == "perfume":
+        return None
 
     dest_jpg = target_dir / f"{slug}.jpg"
     img_url = None

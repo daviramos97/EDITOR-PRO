@@ -306,9 +306,13 @@ def _sanitize_ai_storyboard(parsed: dict, words: list, total_dur: float, style: 
             clean_sc.setdefault("subheadline", "")
             if clean_sc.get("headline"):
                 clean_sc["headline"] = _compact_highlight(str(clean_sc["headline"]))
-        elif tpl in ("hook_impact", "generic_full_pill"):
+        elif tpl == "generic_full_pill":
             if clean_sc.get("headline"):
                 clean_sc["headline"] = _compact_highlight(str(clean_sc["headline"]))
+        elif tpl == "hook_impact":
+            # Excecao: o primeiro titulo pode ter mais palavras e subtitulo normalmente (apenas em CAIXA ALTA)
+            if clean_sc.get("headline"):
+                clean_sc["headline"] = str(clean_sc["headline"]).strip().upper()
         if tpl == "cta_outro":
             clean_sc.setdefault("headline", "Curtiu esse conteúdo?")
             clean_sc.setdefault("like_text", "Curtir")
@@ -432,7 +436,7 @@ TRANSCRIÇÃO COM TIMESTAMPS EXATOS:
 
 ESTÉTICA OFICIAL (REGRAS INEGOCIÁVEIS):
 - Simplicidade e objetividade de designer: MENOS texto, fontes limpas, ZERO cabeçalhos redundantes (deixe "eyebrow": "" nos slides gráficos e cards minimalistas).
-- TEXTOS EM DESTAQUE (hook_impact, myth_bust, generic_full_pill, callouts): SEMPRE EM CAIXA ALTA e ULTRAOBJETIVOS com 1 a 2 palavras (no máximo 3 palavras SOMENTE se houver preposição curta como DE/DO/DA/EM). Exemplos certos: "FIXADOR MÁGICO", "SEM MITOS", "PODER DO CEDRO". NUNCA escreva frases longas como "gotinha mágica de fixação".
+- TEXTOS EM DESTAQUE (myth_bust, generic_full_pill, callouts): SEMPRE EM CAIXA ALTA e ULTRAOBJETIVOS com 1 a 2 palavras (no máximo 3 palavras SOMENTE se houver preposição curta como DE/DO/DA/EM). Exemplos certos: "FIXADOR MÁGICO", "SEM MITOS", "PODER DO CEDRO". Exceção: o primeiro título (hook_impact) pode ter um pouco mais de palavras e subtítulo normalmente.
 - Deixe respiros com "template": "none" (1.5s–3.5s) em momentos de transição para o vídeo não ficar entupido de cards.
 - Alterne com equilíbrio entre cenas "full" (~55-65%) e "split" (~35-45% nos comparativos/listas/conceitos visuais).
 - NUNCA invente conteúdo de outro nicho — extraia 100% do que a pessoa REALMENTE falou.
